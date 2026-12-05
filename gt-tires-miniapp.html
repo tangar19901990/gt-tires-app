@@ -89,8 +89,7 @@
   <script>
     const SUPABASE_URL = "https://lxeswqlkereptdtwytbp.supabase.co";
     const SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4ZXN3cWxrZXJlcHRkdHd5dGJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MzEyNDgsImV4cCI6MjA5NjQwNzI0OH0.CIkN-KAhlM6TgFzdkaCyUbnvTq4OmiNH953IHJR4x5E";
-    const ADMIN_ID = 5881869526;   // твій Telegram id
-    const ADMIN_PIN = "1990";      // PIN для редагування з браузера (зміни на свій)
+    // Адмін входить через Supabase Auth (email+пароль, той самий акаунт що в CRM). PIN-коду більше немає.
   </script>
 
   <div class="topbar">
@@ -175,23 +174,46 @@
     </div>
   </div>
 
+  <!-- МОДАЛКА ВХОДУ АДМІНА -->
+  <div class="modal" id="loginModal">
+    <div class="modal-card">
+      <div class="modal-title">🔒 Вхід адміна</div>
+      <label>Email</label>
+      <input id="lgEmail" type="email" autocomplete="username" placeholder="email з CRM">
+      <label>Пароль</label>
+      <input id="lgPass" type="password" autocomplete="current-password">
+      <div class="modal-btns">
+        <button class="md-cancel" onclick="closeLogin()">Скасувати</button>
+        <button class="md-save" onclick="doLogin()">Увійти</button>
+      </div>
+    </div>
+  </div>
+
 <script>
   const tg = window.Telegram?.WebApp;
   if (tg){ tg.expand(); tg.setHeaderColor?.('#070a12'); tg.setBackgroundColor?.('#070a12');
     const name = tg.initDataUnsafe?.user?.first_name; if (name) document.getElementById('userName').textContent = name; }
   const H = { apikey:SUPABASE_KEY, Authorization:'Bearer '+SUPABASE_KEY };
+  let adminToken=null; try{adminToken=sessionStorage.getItem('gt_admin_token');}catch(e){} // токен адміна живе лише до закриття Mini App
   function note(m){ if(tg?.showAlert) tg.showAlert(m); else alert(m); }
   function ask(m,cb){ if(tg?.showConfirm) tg.showConfirm(m,cb); else cb(confirm(m)); }
   function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+  function sid(v){return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,'');} // id для inline onclick: лише безпечні символи
 
   // ---- Завантаженість ----
   let isFree=true;
   function paintBusy(){const b=document.getElementById('busyBtn'),t=document.getElementById('busyTitle'),s=document.getElementById('busySub');
     if(isFree){b.classList.add('free');b.classList.remove('busy-on');t.textContent='ВІЛЬНО';s.textContent='Можна під\'їжджати';}
-    else{b.classList.add('busy-on');b.classList.remove('free');t.textContent='ЗАЙНЯТО';s.textContent='Майстер у роботі';}}
+    else{b.classList.add('busy-on');b.classList.remove('free');t.textContent='ЗАЙНЯТО';s.textContent='Майстер у роботі';}
+    const h=document.querySelector('.b-hint'); if(h) h.style.display=adminToken?'':'none';}
   async function loadBusy(){try{const r=await fetch(SUPABASE_URL+'/rest/v1/gt_queue?id=eq.1&select=is_open',{headers:H});const rows=await r.json();if(rows&&rows[0]){isFree=!!rows[0].is_open;paintBusy();}}catch(e){}}
-  loadBusy();
-  async function toggleBusy(){isFree=!isFree;paintBusy();try{await fetch(SUPABASE_URL+'/rest/v1/gt_queue?id=eq.1',{method:'PATCH',headers:{...H,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify({is_open:isFree,status_text:isFree?'Відчинено':'Зайнято'})});}catch(e){}}
+  paintBusy();loadBusy();
+  async function toggleBusy(){
+    if(!adminToken) return; // перемикати може лише адмін (вхід — 🔒 у розділі «Ціни»)
+    const prev=isFree; isFree=!isFree; paintBusy();
+    try{ await adminWrite('PATCH','gt_queue?id=eq.1',{is_open:isFree,status_text:isFree?'Відчинено':'Зайнято'}); }
+    catch(e){ isFree=prev; paintBusy(); adminFail(e,'Не вдалось змінити статус'); }
+  }
 
   // ---- Ціни ----
   const CATS = [
@@ -201,8 +223,7 @@
     {name:'Вантажні', sub:'R16 – R24.5', icon:'<rect x="2" y="7" width="11" height="8" rx="1"/><path d="M13 10h4l3 3v2h-7"/><circle cx="6" cy="17" r="1.5"/><circle cx="17" cy="17" r="1.5"/>'},
     {name:'С/Г та спецтехніка', sub:'трактори · спецтехніка', icon:'<circle cx="8" cy="15" r="4"/><circle cx="18" cy="16" r="3"/><path d="M4 12V8h5l2 3" stroke-linejoin="round"/>'}
   ];
-  let isAdmin=false, editMode=false, priceRows=[], editId=null;
-  if (tg?.initDataUnsafe?.user?.id === ADMIN_ID) isAdmin=true;
+  let isAdmin=!!adminToken, editMode=false, priceRows=[], editId=null;
 
   async function fetchPrices(){try{const r=await fetch(SUPABASE_URL+'/rest/v1/app_prices?select=*&order=sort.asc',{headers:H});priceRows=await r.json();if(!Array.isArray(priceRows))priceRows=[];}catch(e){priceRows=[];}}
   function fromPrice(cn){const ns=priceRows.filter(r=>r.category===cn).map(r=>parseInt(String(r.price))).filter(n=>!isNaN(n));return ns.length?Math.min(...ns):null;}
@@ -218,7 +239,7 @@
         const gt = g.k ? '<div class="grp-title">'+esc(g.k)+'</div>' : '';
         const items = g.items.map(r=>{
           const ed = isAdmin&&editMode;
-          return '<div class="row'+(ed?' editable':'')+'"'+(ed?(' onclick="openEdit(\''+r.id+'\')"'):'')+'>'+
+          return '<div class="row'+(ed?' editable':'')+'"'+(ed?(' onclick="openEdit(\''+sid(r.id)+'\')"'):'')+'>'+
             '<span>'+esc(r.name)+'</span><span class="v">'+esc(r.price)+' <small>грн</small>'+(ed?'<span class="pen">✏️</span>':'')+'</span></div>';
         }).join('');
         return gt+items;
@@ -241,13 +262,42 @@
   function closePrices(){document.getElementById('pricesScreen').classList.remove('open');tg?.BackButton?.hide?.();}
   tg?.BackButton?.onClick?.(closePrices);
 
+  // ---- Вхід адміна (Supabase Auth). Запис у app_prices / gt_queue дозволений лише з токеном ----
+  function adminSet(tok){ adminToken=tok||null; isAdmin=!!tok; try{ tok?sessionStorage.setItem('gt_admin_token',tok):sessionStorage.removeItem('gt_admin_token'); }catch(e){} paintBusy(); }
+  function openLogin(){ try{document.getElementById('lgEmail').value=localStorage.getItem('gt_admin_email')||'';}catch(e){} document.getElementById('lgPass').value=''; document.getElementById('loginModal').classList.add('open'); }
+  function closeLogin(){ document.getElementById('loginModal').classList.remove('open'); document.getElementById('lgPass').value=''; }
+  async function doLogin(){
+    const email=document.getElementById('lgEmail').value.trim(), password=document.getElementById('lgPass').value;
+    if(!email||!password){ note('Введи email і пароль'); return; }
+    try{
+      const r=await fetch(SUPABASE_URL+'/auth/v1/token?grant_type=password',{method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({email:email,password:password})});
+      const j=await r.json().catch(function(){return {};});
+      if(!r.ok||!j.access_token){ note('Невірний email або пароль'); return; }
+      try{localStorage.setItem('gt_admin_email',email);}catch(e){}
+      adminSet(j.access_token); closeLogin(); editMode=true; renderPrices();
+    }catch(e){ note('Немає звʼязку, спробуй ще раз'); }
+  }
+  // Запис від імені адміна. PATCH/DELETE, які RLS не пропустив, повертають 200 з порожнім списком — це відмова, а не успіх.
+  async function adminWrite(method,path,body){
+    if(!adminToken){ openLogin(); throw new Error('auth'); }
+    const r=await fetch(SUPABASE_URL+'/rest/v1/'+path,{method:method,headers:{apikey:SUPABASE_KEY,Authorization:'Bearer '+adminToken,'Content-Type':'application/json',Prefer:'return=representation'},body:body?JSON.stringify(body):undefined});
+    if(r.status===401){ adminSet(null); editMode=false; renderPrices(); throw new Error('auth'); }
+    if(!r.ok) throw new Error('http '+r.status);
+    const rows=await r.json().catch(function(){return [];});
+    if(method!=='POST'&&Array.isArray(rows)&&rows.length===0) throw new Error('denied');
+    return rows;
+  }
+  function adminFail(e,msg){
+    if(e&&e.message==='auth'){ note('Сесію завершено — увійди знову'); openLogin(); }
+    else if(e&&e.message==='denied'){ note('Не збережено: немає прав'); }
+    else note(msg);
+  }
   function adminToggle(){
-    if(!isAdmin){const p=prompt('PIN адміна:');if(p===ADMIN_PIN){isAdmin=true;editMode=true;}else if(p!==null){note('Невірний PIN');}}
-    else{editMode=!editMode;}
-    renderPrices();
+    if(!isAdmin){ openLogin(); return; }
+    editMode=!editMode; renderPrices();
   }
   function fillCatSelect(sel){const s=document.getElementById('fCat');s.innerHTML=CATS.map(c=>'<option value="'+esc(c.name)+'"'+(c.name===sel?' selected':'')+'>'+esc(c.name)+'</option>').join('');}
-  function openEdit(id){const r=priceRows.find(x=>x.id===id);if(!r)return;editId=id;
+  function openEdit(id){const r=priceRows.find(x=>sid(x.id)===id);if(!r)return;editId=r.id;
     document.getElementById('modalTitle').textContent='Редагувати послугу';
     fillCatSelect(r.category);document.getElementById('fSub').value=r.subcategory||'';
     document.getElementById('fName').value=r.name;document.getElementById('fPrice').value=r.price;
@@ -268,15 +318,15 @@
     if(!name||!price){note('Заповни назву і ціну');return;}
     const obj={category:cat,subcategory:sub||null,name:name,price:price};
     try{
-      if(editId){await fetch(SUPABASE_URL+'/rest/v1/app_prices?id=eq.'+editId,{method:'PATCH',headers:{...H,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(obj)});}
+      if(editId){await adminWrite('PATCH','app_prices?id=eq.'+encodeURIComponent(editId),obj);}
       else{const ms=priceRows.reduce((m,r)=>Math.max(m,r.sort||0),0);obj.sort=ms+1;
-        await fetch(SUPABASE_URL+'/rest/v1/app_prices',{method:'POST',headers:{...H,'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(obj)});}
+        await adminWrite('POST','app_prices',obj);}
       closeEdit();await fetchPrices();renderPrices();
-    }catch(e){note('Помилка збереження');}
+    }catch(e){adminFail(e,'Помилка збереження');}
   }
   function deleteRow(){if(!editId)return;ask('Видалити цю послугу?',async function(ok){if(!ok)return;
-    try{await fetch(SUPABASE_URL+'/rest/v1/app_prices?id=eq.'+editId,{method:'DELETE',headers:{...H,Prefer:'return=minimal'}});
-      closeEdit();await fetchPrices();renderPrices();}catch(e){note('Помилка видалення');}});}
+    try{await adminWrite('DELETE','app_prices?id=eq.'+encodeURIComponent(editId));
+      closeEdit();await fetchPrices();renderPrices();}catch(e){adminFail(e,'Помилка видалення');}});}
 
   function openBooking(){
     const n = tg?.initDataUnsafe?.user?.first_name || '';
