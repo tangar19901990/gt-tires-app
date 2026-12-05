@@ -1,9 +1,10 @@
-const CACHE_NAME = 'gt-tires-v2';
+const CACHE_NAME = 'gt-tires-v3';
 const URLS_TO_CACHE = [
   './gt-tires-v4-supabase-ready.html',
   './styles.css',
   './app.js',
   './print.js',
+  './top-secret-panel.js',
   './icons/icon-192.png',
   './icons/icon-512.png'
 ];
@@ -33,6 +34,6 @@ self.addEventListener('fetch', (event) => {
         caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
         return response;
       })
-      .catch(() => caches.match(event.request))
+      .catch(() => caches.match(event.request, { ignoreSearch: true })) // ?v=NN у URL не заважає знайти файл офлайн
   );
 });

@@ -25,6 +25,7 @@ const SUITES = [
   { file: 'sync-test.js',       name: 'Синхронізація каси (FK, помилки видимі)' },
   { file: 'backup-test.js',     name: 'Автоматична резервна копія' },
   { file: 'order-date-test.js', name: 'Ручна дата заказ-наряду' },
+  { file: 'bookings-xss-test.js', name: 'Заявки Mini App: XSS не проходить' },
 ];
 
 let failed = 0;

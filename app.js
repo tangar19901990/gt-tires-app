@@ -45,8 +45,8 @@ const CAT_META = [
   { name:"Вентилі", icon:"🎯", color:"#d81b60", short:"Вентилі" },
   { name:"Рихтування дисків", icon:"💿", color:"#7b1fa2", short:"Рихтування" },
 ];
-const CAT_ICONS_V = 4; // підняти це число, коли міняєш будь-яку icons/cat-N.png — примусово скине кеш браузера
-const CAT_ICONS = {0:"icons/cat-0.png?v="+CAT_ICONS_V,1:"icons/cat-1.png?v="+CAT_ICONS_V,2:"icons/cat-2.png?v="+CAT_ICONS_V,3:"icons/cat-3.png?v="+CAT_ICONS_V,4:"icons/cat-4.png?v="+CAT_ICONS_V,5:"icons/cat-5.png?v="+CAT_ICONS_V,6:"icons/cat-6.png?v="+CAT_ICONS_V,7:"icons/cat-7.png?v="+CAT_ICONS_V,8:"icons/cat-8.png?v="+CAT_ICONS_V,9:"icons/cat-9.png?v="+CAT_ICONS_V,10:"icons/cat-10.png?v="+CAT_ICONS_V,11:"icons/cat-11.png?v="+CAT_ICONS_V,12:"icons/cat-12.png?v="+CAT_ICONS_V};
+const CAT_ICONS_V = 5; // підняти це число, коли міняєш будь-яку icons/cat-N.png — примусово скине кеш браузера
+const CAT_ICONS = {0:"icons/cat-0.webp?v="+CAT_ICONS_V,1:"icons/cat-1.webp?v="+CAT_ICONS_V,2:"icons/cat-2.webp?v="+CAT_ICONS_V,3:"icons/cat-3.webp?v="+CAT_ICONS_V,4:"icons/cat-4.webp?v="+CAT_ICONS_V,5:"icons/cat-5.webp?v="+CAT_ICONS_V,6:"icons/cat-6.webp?v="+CAT_ICONS_V,7:"icons/cat-7.webp?v="+CAT_ICONS_V,8:"icons/cat-8.webp?v="+CAT_ICONS_V,9:"icons/cat-9.webp?v="+CAT_ICONS_V,10:"icons/cat-10.webp?v="+CAT_ICONS_V,11:"icons/cat-11.webp?v="+CAT_ICONS_V,12:"icons/cat-12.webp?v="+CAT_ICONS_V};
 const PRICE_LIST = [
   // === 0: ЛЕГКОВИЙ МОНТАЖ ===
   { cat:0 },
@@ -1560,6 +1560,10 @@ function renderDebtors(){
 }
 // ==================== ЗАЯВКИ З MINI APP ====================
 // ==================== БАНЕР НОВИХ ЗАЯВОК (зверху екрана) ====================
+// Екранування зовнішніх даних перед вставкою в innerHTML (заявки з Mini App пише anon)
+function escH(v){ return String(v==null?'':v).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;'); }
+// id для inline onclick: лише безпечні символи (у JS-контексті атрибута HTML-екранування не рятує)
+function safeId(v){ return String(v==null?'':v).replace(/[^A-Za-z0-9_-]/g,''); }
 async function checkNewBookings(){
   const el = document.getElementById('newBookingsBanner');
   const cnt = document.getElementById('newBookingsCount');
@@ -1595,21 +1599,21 @@ async function renderBookings(){
   el.innerHTML = '<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Завантаження…</div>';
   try{
     const { data, error } = await s.from('mini_app_bookings').select('*').order('created_at',{ascending:false});
-    if(error){ el.innerHTML = '<div class="card" style="text-align:center;color:var(--accent);padding:24px">Помилка: '+error.message+'</div>'; return; }
+    if(error){ el.innerHTML = '<div class="card" style="text-align:center;color:var(--accent);padding:24px">Помилка: '+escH(error.message)+'</div>'; return; }
     window._bookings = data||[];
     if(!data || !data.length){ el.innerHTML = '<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Заявок немає</div>'; return; }
     el.innerHTML = data.map(b=>{
       const isNew = b.status==='new';
       return `<div class="card" style="margin-bottom:10px;border-left:4px solid ${isNew?'var(--red,#e01f26)':'#2a2a2a'}">
-        <div class="flex-between"><div><b>${b.name||'—'}</b> · ${b.phone||'—'}</div><span style="font-size:0.78rem;color:var(--text-dim)">${fmtDate(b.created_at)}</span></div>
-        <div style="font-size:0.85rem;margin:4px 0">${b.car?('🚗 '+b.car):''}${b.service_wanted?(' · 🛠 '+b.service_wanted):''}${b.preferred_time?(' · 🕐 '+b.preferred_time):''}</div>
+        <div class="flex-between"><div><b>${escH(b.name||'—')}</b> · ${escH(b.phone||'—')}</div><span style="font-size:0.78rem;color:var(--text-dim)">${fmtDate(b.created_at)}</span></div>
+        <div style="font-size:0.85rem;margin:4px 0">${b.car?('🚗 '+escH(b.car)):''}${b.service_wanted?(' · 🛠 '+escH(b.service_wanted)):''}${b.preferred_time?(' · 🕐 '+escH(b.preferred_time)):''}</div>
         <div class="gap-btns mt no-print">
-          ${isNew?`<button class="btn btn-red btn-sm" onclick="bookingToOrder('${b.id}')">📋 Оформити замовлення</button>`:''}
-          <button class="btn btn-dark btn-sm" onclick="markBookingDone('${b.id}')">${isNew?'✔ Позначити оброблено':'✔ Оброблено'}</button>
+          ${isNew?`<button class="btn btn-red btn-sm" onclick="bookingToOrder('${safeId(b.id)}')">📋 Оформити замовлення</button>`:''}
+          <button class="btn btn-dark btn-sm" onclick="markBookingDone('${safeId(b.id)}')">${isNew?'✔ Позначити оброблено':'✔ Оброблено'}</button>
         </div>
       </div>`;
     }).join('');
-  }catch(e){ el.innerHTML = '<div class="card" style="text-align:center;color:var(--accent);padding:24px">Помилка: '+e.message+'</div>'; }
+  }catch(e){ el.innerHTML = '<div class="card" style="text-align:center;color:var(--accent);padding:24px">Помилка: '+escH(e.message)+'</div>'; }
   checkNewBookings();
 }
 async function markBookingDone(id){
