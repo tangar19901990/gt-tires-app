@@ -4,6 +4,7 @@
 // Захист (як у ai-evaluate-tire): потрібен JWT ЗАЛОГІНЕНОГО користувача (anon-ключ не підходить),
 // origin лише з github.io, ліміт запитів на користувача, ліміт кількості й розміру фото.
 // Раніше стояв спільний ключ x-app-key, але він лежав у публічному app.js, тож захисту не давав.
+// x-app-key лишається в Allow-Headers, поки старий app.js (до злиття PR) ще шле цей заголовок; функція його ігнорує.
 //
 // Деплой: Supabase → Edge Functions → ai-scan-tire (verify_jwt = off, перевірка нижче).
 
@@ -43,6 +44,7 @@ async function authUser(req: Request): Promise<string | null> {
 
 function rateLimited(id: string): boolean {
   const now = Date.now();
+  if (hits.size > 500) for (const [k, v] of hits) if (!v.some((t) => now - t < RATE_WINDOW_MS)) hits.delete(k);
   const arr = (hits.get(id) || []).filter((t) => now - t < RATE_WINDOW_MS);
   if (arr.length >= RATE_LIMIT) { hits.set(id, arr); return true; }
   arr.push(now); hits.set(id, arr);
@@ -83,12 +85,20 @@ Deno.serve(async (req: Request) => {
       body: JSON.stringify({ model: "gpt-4o-mini", temperature: 0.2, max_tokens: 600, response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: uc }] }),
     });
   } catch { return json({ error: "openai unavailable" }, 502); }
-  if (!r.ok) { console.error("openai", r.status, (await r.text()).slice(0, 600)); return json({ error: "openai " + r.status }, 502); }
+  if (!r.ok) {
+    let body = "";
+    try { body = (await r.text()).slice(0, 600); } catch { /* ignore */ }
+    console.error("openai", r.status, body);
+    return json({ error: r.status === 429 ? "AI зайнятий, спробуйте пізніше" : "AI недоступний" }, 502);
+  }
   try {
     const data = await r.json();
-    const content = data?.choices?.[0]?.message?.content || "{}";
-    let p: Record<string, unknown>;
-    try { p = JSON.parse(content); } catch { p = {}; }
+    const content = data?.choices?.[0]?.message?.content;
+    let p: Record<string, unknown> | null = null;
+    if (typeof content === "string" && content.trim()) {
+      try { const j = JSON.parse(content); if (j && typeof j === "object" && !Array.isArray(j)) p = j; } catch { /* ignore */ }
+    }
+    if (!p) { console.error("openai empty", data?.choices?.[0]?.finish_reason); return json({ error: "AI не дав відповіді, спробуйте інше фото" }, 502); }
     const out: Record<string, unknown> = { ...SCHEMA };
     for (const k of Object.keys(SCHEMA)) if (k in p) out[k] = p[k];
     return json(out, 200);

@@ -25,16 +25,31 @@ console.log('GT Tires — AI-сканер: доступ лише після вх
 
 const app = fs.readFileSync(path.join(ROOT, 'app.js'), 'utf-8');
 check(!/gt_[0-9a-f]{32}/.test(app), 'у app.js немає спільного ключа gt_…');
-check(!/headers\[['"]x-app-key['"]\]/.test(app), 'app.js не шле заголовок x-app-key');
+check(!/['"`]x-app-key['"`]/i.test(app), 'app.js не шле заголовок x-app-key (у будь-якому записі)');
 
 const fnPath = path.join(ROOT, 'ai-scan-tire.ts');
 check(fs.existsSync(fnPath), 'код функції ai-scan-tire.ts лежить у репо');
 const fn = fs.existsSync(fnPath) ? fs.readFileSync(fnPath, 'utf-8') : '';
 check(/authUser\(req\)/.test(fn) && /\/auth\/v1\/user/.test(fn), 'функція перевіряє JWT користувача');
-check(!/Allow-Origin"\s*:\s*"\*"/.test(fn), 'CORS не відкритий для всіх');
-check(!/x-app-key"\)\s*\|\|\s*""\)\s*!==/.test(fn) && !/APP_KEY\s*=/.test(fn), 'немає перевірки за спільним ключем');
+check(!/Allow-Origin['"`]?\s*[:,]\s*['"`]\*['"`]/i.test(fn), 'CORS не відкритий для всіх');
+check(!/headers\.get\(\s*['"`]x-app-key/i.test(fn) && !/APP_KEY/.test(fn), 'немає перевірки за спільним ключем');
 check(/RATE_LIMIT/.test(fn) && /MAX_IMAGES/.test(fn) && /MAX_IMAGE_CHARS/.test(fn), 'є ліміти запитів, кількості й розміру фото');
 check(!/detail:\s*\(await r\.text\(\)\)/.test(fn), 'текст помилки OpenAI не віддається клієнту');
+
+check(!/content[^\n]*\|\|\s*['"`]\{\}['"`]/.test(fn) && /AI не дав відповіді/.test(fn), 'порожня відповідь AI — помилка, а не пусті поля');
+
+// Результат сканера показується без HTML із відповіді AI
+const esc = app.match(/function escH\(v\)\{[^\n]*\}/);
+const rend = app.match(/function aiToolsScanRender\(d\)\{[\s\S]*?\n\}/);
+if (!esc || !rend) {
+  fail('escH або aiToolsScanRender не знайдено');
+} else {
+  const el = { innerHTML: '' };
+  const bad = '<img src=x onerror=alert(1)>';
+  new Function('document', esc[0] + '\n' + rend[0] + '\nreturn aiToolsScanRender;')({ getElementById: () => el })(
+    { brand: bad, size: bad, dot: bad, type: bad, repairs: bad, damage: bad, condition: bad, decision: bad, score: bad, comment: bad, tread_mm: bad });
+  check(!/<img/i.test(el.innerHTML), 'HTML з відповіді AI екранується в результаті скану');
+}
 
 // Без входу сканер не шле запит
 const m = app.match(/async function aiToolsScanRun\(\)\{[\s\S]*?\n\}/);
