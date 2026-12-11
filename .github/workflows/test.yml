@@ -1,0 +1,25 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Синтаксис JS
+        run: |
+          for f in app.js print.js top-secret-panel.js gtdb.js pricing-config.js service-worker.js; do
+            node --check "$f"
+          done
+      - name: Встановити залежності тестів
+        run: npm install --no-audit --no-fund
+        working-directory: tests
+      - name: Прогнати тести
+        run: npm test
+        working-directory: tests

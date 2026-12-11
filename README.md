@@ -11,18 +11,28 @@ Vanilla JS + Supabase, без збірки та фреймворків. Депл
 
 ## Структура файлів
 
-```
-gt-tires-v4-supabase-ready.html   ← розмітка, підключає css/ і js/
-css/styles.css                    ← усі стилі
-js/app.js                         ← уся логіка (vanilla JS, 1 файл)
-backup/                           ← резервні копії робочих версій
-docs/PROJECT_STRUCTURE.md         ← карта модулів усередині app.js
-README.md
-CONTEXT.md                        ← правила проєкту (для себе / для AI)
-```
+Усі файли лежать у корені (окремих папок `css/` чи `js/` немає).
 
-До розділення це був один HTML-файл (~776 КБ). CSS і JS винесено окремо
-**без зміни логіки** — браузер отримує байт-у-байт той самий код.
+```
+gt-tires-v4-supabase-ready.html   CRM: розмітка, підключає styles.css і скрипти
+app.js                            уся логіка CRM (класичний глобальний скрипт)
+print.js                          друк заказ-наряду
+top-secret-panel.js               панель адміністратора (після входу в CRM)
+styles.css                        стилі CRM
+service-worker.js, manifest.json  PWA
+index.html                        хаб-сторінка зі входами в модулі
+gt-tires-miniapp.html             Telegram Mini App для клієнтів
+pricing.html, pricing-config.js   сторінка тарифів (ціни правляться в pricing-config.js)
+licenses.html, top-secret.html    адмінка ліцензій і тарифів
+gtdb.js                           спільний доступ до Supabase для цих сторінок
+ai-evaluate-tire.ts               Supabase Edge Function (оцінка Б/У шин, OpenAI)
+gt_tires_bot.py                   Telegram-бот (токен у змінних оточення, див. .env.example)
+sql/                              міграції та їх опис (sql/README.md)
+tests/                            автотести (jsdom)
+tools/new-client.js               підключення нового клієнта
+PROJECT_STRUCTURE.md              карта модулів усередині app.js
+CONTEXT.md                        правила проєкту (для себе / для AI)
+```
 
 ---
 
@@ -32,49 +42,49 @@ CONTEXT.md                        ← правила проєкту (для се
 через `file://` ненадійно. Піднімай простий статичний сервер з папки проєкту:
 
 ```bash
-# Python (є майже всюди)
 python3 -m http.server 8000
 # відкрити: http://localhost:8000/gt-tires-v4-supabase-ready.html
 ```
 
-Альтернатива, якщо є Node:
+---
+
+## Тести
 
 ```bash
-npx serve .
+cd tests
+npm install      # один раз (потрібен jsdom)
+npm test
+```
+
+Те саме автоматично запускається в GitHub Actions на кожен push і pull request
+(`.github/workflows/test.yml`). Детально — `tests/README.md`.
+
+Швидка перевірка синтаксису:
+
+```bash
+node --check app.js
 ```
 
 ---
 
 ## Деплой на GitHub Pages
 
-1. Заливаєш у репо **разом із папками** `css/` і `js/` (шляхи відносні).
-2. Settings → Pages → гілка `main`, корінь `/`.
-3. Через ~1 хв доступно за прод-адресою.
-
-> Важливо: структуру папок `css/` та `js/` зберігати. Якщо їх не залити —
-> сторінка відкриється без стилів і без логіки.
+1. Settings → Pages → гілка `main`, корінь `/`.
+2. Злий зміни в `main`, через ~1 хв вони доступні за прод-адресою.
+3. Змінив скрипт або стиль — підніми `?v=NN` у підключенні в HTML,
+   щоб браузери не тримали старий кеш.
 
 ---
 
-## Резервні копії
+## Відкат і резервні копії
 
-Перед будь-якою зміною роби копію робочого файлу в `backup/` з датою:
+Окремої папки `backup/` немає: відкат робиться через git
+(`git revert <коміт>` або повернення до тегу).
+Перед великою зміною став тег: `git tag pre-<опис>-РРРР-ММ-ДД && git push --tags`.
 
-```
-backup/gt-tires-v4-supabase-ready_РРРР-ММ-ДД.html
-```
-
-Поточний backup: `backup/gt-tires-v4-supabase-ready_2026-06-30.html`
-(односторінкова продакшн-версія — точка відкату).
+Дані клієнта захищає не git, а автоматичні копії в Supabase (`v4_backups`),
+див. `sql/README.md`.
 
 ---
 
-## Перевірка після правок
-
-```bash
-node --check js/app.js     # синтаксис JS
-grep -c 'css/styles.css' gt-tires-v4-supabase-ready.html   # = 1
-grep -c 'js/app.js'      gt-tires-v4-supabase-ready.html    # = 1
-```
-
-Детальні правила розробки — у `CONTEXT.md`.
+Правила розробки — `CONTEXT.md`. Підключення нового клієнта — `ONBOARDING.md` і `tools/README.md`.
