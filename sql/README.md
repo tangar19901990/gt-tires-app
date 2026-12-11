@@ -228,7 +228,13 @@ CRM → 🔒 top_secret → **Резервні копії** → натиснут
 CRM тепер перевіряє ліцензію через `check_license(slug)` — вона віддає лише
 `is_active` і `paid_until`. Скрипт: `sql/2026-12-11_check_license_rpc.sql`
 (крок 1 — функція, крок 2 — закрити таблицю, після деплою CRM).
-Статус запуску записуй тут.
+
+**Статус (11.12.2026): застосовано до проєкту `lxeswqlkereptdtwytbp`.**
+- Крок 1 — функція `check_license(p_slug)` створена (`security definer`, виконання для anon і authenticated).
+- Крок 2 — виконано: політику `licenses_public_read` видалено, RLS увімкнено, права anon на `licenses` зняті (разом із `TRUNCATE`). Знімок старої політики — `_policy_backup_20261211`.
+- Перевірено від імені anon: прямого читання таблиці немає, `check_license('gt-tires')` повертає `is_active` і `paid_until`.
+- До кроку 2 колонки `phone`, `telegram`, `price`, `business_name` вже були закриті для anon правами на рівні колонок; відкритими лишались `client_slug`, `is_active`, `paid_until`.
+- Копії клієнтів зі старою перевіркою після цього не блокуються (fail-open), але й оплату не контролюють, доки їх не оновлено через `tools/new-client.js`.
 
 ## Edge-функція `ai-evaluate-tire`
 
