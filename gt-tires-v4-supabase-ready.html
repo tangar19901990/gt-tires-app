@@ -31,13 +31,16 @@
 
   try {
     var _lc = window.supabase.createClient(LICENSE_URL, LICENSE_KEY);
-    // RPC віддає лише is_active і paid_until для свого slug — без прямого доступу до таблиці
+    // RPC віддає лише is_active, paid_until і дату сервера для свого slug — без прямого доступу до таблиці
     _lc.rpc('check_license', { p_slug: CLIENT_SLUG })
       .then(function(res){
+        if (res.error) return; // офлайн/помилка мережі — не блокуємо
         var row = Array.isArray(res.data) ? res.data[0] : res.data;
-        if (res.error || !row) return; // офлайн/помилка мережі — не блокуємо
-        var today = new Date().toISOString().slice(0,10);
-        if (!row.is_active || row.paid_until < today) {
+        // Ліцензії для цього slug немає — це не збій мережі, блокуємо
+        if (!row) { showBlock('Ліцензію не знайдено. Зверніться до підтримки.'); return; }
+        // Дата сервера: перевед годинника на пристрої не продовжує оплату
+        var today = String(row.server_date || new Date().toISOString()).slice(0,10);
+        if (!row.is_active || (row.paid_until && String(row.paid_until) < today)) {
           showBlock('Зверніться до підтримки для поновлення доступу.');
         }
       })
