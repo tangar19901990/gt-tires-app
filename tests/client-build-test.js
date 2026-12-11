@@ -38,7 +38,7 @@ t('пароля адмінки немає',          !out.includes('GtTires-tmp'
 t('слова admin_grant немає',       !out.includes('admin_grant'));
 
 console.log('\n--- що має лишитись робочим ---');
-t('перевірка ліцензії на місці',   out.includes('licenses') && out.includes('paid_until'));
+t('перевірка ліцензії на місці',   out.includes('check_license') && out.includes('paid_until'));
 t('app.js підключений',            /app\.js\?v=\d+/.test(out));
 t('print.js підключений',          /print\.js\?v=\d+/.test(out));
 t('стилі підключені',              /styles\.css\?v=\d+/.test(out));

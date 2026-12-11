@@ -1,4 +1,4 @@
-const CACHE_NAME = 'gt-tires-v3';
+const CACHE_NAME = 'gt-tires-v4';
 const URLS_TO_CACHE = [
   './gt-tires-v4-supabase-ready.html',
   './styles.css',
@@ -11,7 +11,10 @@ const URLS_TO_CACHE = [
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(URLS_TO_CACHE))
+    caches.open(CACHE_NAME).then((cache) =>
+      // Один відсутній файл не має скасовувати встановлення
+      Promise.all(URLS_TO_CACHE.map((u) => cache.add(u).catch(() => {})))
+    )
   );
   self.skipWaiting();
 });
@@ -26,14 +29,23 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  // Мережа першою (щоб Supabase-дані завжди були свіжі), кеш — запасний варіант офлайн
+  const req = event.request;
+  const url = new URL(req.url);
+
+  // Кешуємо лише GET до власного сайту. API Supabase, CDN, POST — напряму в мережу,
+  // щоб дані клієнтів і замовлень не осідали в Cache Storage після виходу з акаунта.
+  if (req.method !== 'GET' || url.origin !== self.location.origin) return;
+
+  // Мережа першою (дані свіжі), кеш — запасний варіант офлайн
   event.respondWith(
-    fetch(event.request)
+    fetch(req)
       .then((response) => {
-        const copy = response.clone();
-        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+        if (response && response.ok) {
+          const copy = response.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => {});
+        }
         return response;
       })
-      .catch(() => caches.match(event.request, { ignoreSearch: true })) // ?v=NN у URL не заважає знайти файл офлайн
+      .catch(() => caches.match(req, { ignoreSearch: true })) // ?v=NN не заважає знайти файл офлайн
   );
 });

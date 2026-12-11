@@ -123,7 +123,7 @@ function patchHtml(html, o) {
 
   // 3. База клієнта: підставляємо ДО перевірки ліцензії,
   //    щоб app.js одразу побачив свій проєкт Supabase.
-  const anchor = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>';
+  const anchor = '<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>';
   if (!out.includes(anchor)) die('У HTML не знайдено підключення supabase-js.');
   const boot =
     anchor + '\n' +

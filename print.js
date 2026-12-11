@@ -6,7 +6,7 @@ function showOrderPrint(o){
   window._printOrder=o;
   let svcRows = (o.services||[]).map(s=>`
     <tr>
-      <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:0.85rem">${s.name}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:0.85rem">${escH(s.name)}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:center">${s.qty}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;font-weight:600">${fmtMoney(s.price)}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;font-weight:700">${fmtMoney(s.price*s.qty)}</td>
@@ -21,10 +21,10 @@ function showOrderPrint(o){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;margin-bottom:12px;padding:8px;background:rgba(255,255,255,0.03);border-radius:8px">
         <div><b>№:</b> ${o.orderNumber||o.id.slice(-6).toUpperCase()}</div>
         <div><b>Дата:</b> ${fmtDate(o.date)}</div>
-        <div><b>Клієнт:</b> ${o.clientName||'—'}</div>
-        <div><b>Тел:</b> ${o.phone||'—'}</div>
-        <div style="grid-column:1/-1"><b>Авто:</b> ${o.car||'—'}</div>
-        <div><b>Держномер:</b> ${o.plate||'—'}</div>
+        <div><b>Клієнт:</b> ${escH(o.clientName||'—')}</div>
+        <div><b>Тел:</b> ${escH(o.phone||'—')}</div>
+        <div style="grid-column:1/-1"><b>Авто:</b> ${escH(o.car||'—')}</div>
+        <div><b>Держномер:</b> ${escH(o.plate||'—')}</div>
         <div><b>Оплата:</b> ${o.paymentType==='cashless'?'Безготівка':o.paymentType==='cash'?'Готівка':'—'}</div>
         <div><b>Оплачено:</b> ${fmtMoney(o.paidAmount!=null?o.paidAmount:(o.total||0))}</div>
         <div><b>Борг:</b> ${fmtMoney(o.debt||0)}</div>
