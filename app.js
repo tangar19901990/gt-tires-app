@@ -1,7 +1,19 @@
 
 // ==================== DATA ====================
 const LS_KEY = 'gt_tires_v4_';
-const load = k => { try { return JSON.parse(localStorage.getItem(LS_KEY+k)) || []; } catch(e){ return []; }};
+// id потрапляють у onclick="f('${id}')": пропускаємо лише A-Z a-z 0-9 _ - (захист від XSS через імпорт чи зіпсовані дані)
+const GT_SAFE_ID = /^[A-Za-z0-9_-]+$/;
+function gtFixId(x){
+  if(!x || typeof x!=='object' || !('id' in x) || typeof x.id==='number') return;
+  if(typeof x.id==='string' && GT_SAFE_ID.test(x.id)) return;
+  x.id = String(x.id==null?'':x.id).replace(/[^A-Za-z0-9_-]/g,'') || ('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+}
+function gtSafeIds(arr){
+  if(!Array.isArray(arr)) return arr;
+  arr.forEach(x=>{ gtFixId(x); if(x && typeof x==='object') Object.keys(x).forEach(k=>{ if(Array.isArray(x[k])) x[k].forEach(gtFixId); }); });
+  return arr;
+}
+const load = k => { try { return gtSafeIds(JSON.parse(localStorage.getItem(LS_KEY+k)) || []); } catch(e){ return []; }};
 const save = (k,v) => localStorage.setItem(LS_KEY+k, JSON.stringify(v));
 const loadVal = k => localStorage.getItem(LS_KEY+k);
 const saveVal = (k,v) => localStorage.setItem(LS_KEY+k, v);
@@ -695,15 +707,15 @@ function filterOrders(){
     const debt = getOrderDebtAmount(o);
     html += `<div class="card" onclick="viewOrder('${o.id}')">
       <div class="flex-between">
-        <span style="font-family:'Oswald';color:var(--red-light)">#${o.orderNumber||o.id.slice(-5).toUpperCase()}</span>
+        <span style="font-family:'Oswald';color:var(--red-light)">#${escH(o.orderNumber||String(o.id).slice(-5).toUpperCase())}</span>
         <div class="gap-btns" style="gap:6px">
           <span class="badge ${st.cls}">${st.icon} ${st.label}</span>
           <span class="pay-badge ${pay.cls}">${pay.label}</span>
         </div>
       </div>
       <div style="margin-top:6px;font-size:0.85rem">
-        <div>🚗 ${escH(o.car||'—')} ${o.plate?'· '+o.plate:''}</div>
-        <div>👤 ${escH(o.clientName||'—')} ${o.phone?'• '+o.phone:''}</div>
+        <div>🚗 ${escH(o.car||'—')} ${o.plate?'· '+escH(o.plate):''}</div>
+        <div>👤 ${escH(o.clientName||'—')} ${o.phone?'• '+escH(o.phone):''}</div>
         <div style="color:var(--text-dim);font-size:0.78rem">${fmtDate(o.date)}</div>
       </div>
       <div style="margin-top:6px;font-family:'Oswald';font-size:1.1rem">${fmtMoney(o.total||0)}${debt>0?' <span style="color:var(--accent);font-size:0.82rem">• борг '+fmtMoney(debt)+'</span>':''}${topSecret?' <span class="ts-price">(майстер: '+fmtMoney(Math.round((o.total||0)*0.35))+')</span>':''}</div>
@@ -1347,7 +1359,7 @@ function viewOrder(oid){
         <div style="font-size:0.75rem;color:#888">ЗАКАЗ-НАРЯД</div>
       </div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;margin-bottom:12px;padding:8px;background:rgba(255,255,255,0.03);border-radius:8px">
-        <div><b>№:</b> ${o.orderNumber||o.id.slice(-6).toUpperCase()}</div>
+        <div><b>№:</b> ${escH(o.orderNumber||String(o.id).slice(-6).toUpperCase())}</div>
         <div><b>Дата:</b> ${fmtDate(o.date)}</div>
         <div><b>Клієнт:</b> ${escH(o.clientName||'—')}</div>
         ${o.company?`<div><b>Фірма:</b> ${escH(o.company)}</div>`:''}
@@ -1445,7 +1457,7 @@ function filterClients(){
     const orderCount=orders.filter(o=>o.clientName===c.name).length;
     html+=`<div class="card">
       <div class="flex-between"><span style="font-family:'Oswald';color:var(--red-light)">${escH(c.name)}</span><span style="font-size:0.75rem;color:var(--text-dim)">Замовлень: ${orderCount}</span></div>
-      <div style="font-size:0.82rem;margin-top:4px">${escH(c.phone||'')} ${c.car?'• 🚗 '+c.car:''}</div>
+      <div style="font-size:0.82rem;margin-top:4px">${escH(c.phone||'')} ${c.car?'• 🚗 '+escH(c.car):''}</div>
       <div class="gap-btns mt"><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити клієнта?')){clients=clients.filter(x=>x.id!=='${c.id}');save('clients',clients);renderClients();}">🗑️</button></div>
     </div>`;
   });
@@ -1469,7 +1481,7 @@ function renderTires(){
   let html='<div class="tbl-wrap"><table><thead><tr><th>Розмір</th><th>Бренд</th><th>Сезон</th><th>К-ть</th><th>Ціна</th><th>В боті</th><th></th></tr></thead><tbody>';
   tires.forEach(t=>{
     const seasonIcon = t.season==='winter'?'❄️':t.season==='summer'?'☀️':t.season==='allseason'?'🌦️':'';
-    html+=`<tr><td>${t.size}</td><td>${escH(t.brand||'—')}</td><td>${seasonIcon} ${t.season==='winter'?'Зима':t.season==='summer'?'Літо':t.season==='allseason'?'Всесезон':'—'}</td><td>${t.qty}</td><td><b>${fmtMoney(t.price)}</b></td>
+    html+=`<tr><td>${escH(t.size)}</td><td>${escH(t.brand||'—')}</td><td>${seasonIcon} ${t.season==='winter'?'Зима':t.season==='summer'?'Літо':t.season==='allseason'?'Всесезон':'—'}</td><td>${t.qty}</td><td><b>${fmtMoney(t.price)}</b></td>
     <td style="text-align:center">${t.showInBot?'✅':'—'}</td>
     <td><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити?')){tires=tires.filter(x=>x.id!=='${t.id}');save('tires',tires);renderTires();}">🗑️</button></td></tr>`;
   });
@@ -1526,7 +1538,7 @@ function renderWarehouse(){
   if(!warehouse.length){ document.getElementById('warehouseList').innerHTML='<p style="color:var(--text-dim);text-align:center;padding:40px">Склад порожній</p>'; return; }
   let html='<div class="tbl-wrap"><table><thead><tr><th>Назва</th><th>Кількість</th><th>Од.</th><th></th></tr></thead><tbody>';
   warehouse.forEach(w=>{
-    html+=`<tr><td>${escH(w.name)}</td><td>${w.qty}</td><td>${w.unit||'шт'}</td>
+    html+=`<tr><td>${escH(w.name)}</td><td>${w.qty}</td><td>${escH(w.unit||'шт')}</td>
     <td><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити?')){warehouse=warehouse.filter(x=>x.id!=='${w.id}');save('warehouse',warehouse);renderWarehouse();}">🗑️</button></td></tr>`;
   });
   html+='</tbody></table></div>';
@@ -1552,8 +1564,8 @@ function renderDebtors(){
   const el=document.getElementById('debtorsList'); if(!el)return;
   if(!list.length){ el.innerHTML='<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Боргів немає 🎉</div>'; return; }
   el.innerHTML=list.map(o=>`<div class="card" style="margin-bottom:10px">
-    <div class="flex-between"><div><b>#${o.orderNumber||o.id.slice(-5).toUpperCase()}</b> · ${escH(o.clientName||'—')}${o.phone?' · '+o.phone:''}</div><span>${o.paymentType==='cashless'?(o.vat?'🧾':'💳'):'💵'}</span></div>
-    <div style="font-size:0.82rem;color:var(--text-dim);margin:4px 0">${escH(o.car||'')} ${o.plate?'· '+o.plate:''} · ${fmtDate(o.date)}</div>
+    <div class="flex-between"><div><b>#${escH(o.orderNumber||String(o.id).slice(-5).toUpperCase())}</b> · ${escH(o.clientName||'—')}${o.phone?' · '+escH(o.phone):''}</div><span>${o.paymentType==='cashless'?(o.vat?'🧾':'💳'):'💵'}</span></div>
+    <div style="font-size:0.82rem;color:var(--text-dim);margin:4px 0">${escH(o.car||'')} ${o.plate?'· '+escH(o.plate):''} · ${fmtDate(o.date)}</div>
     <div style="font-family:'Oswald';font-size:1.02rem">Сума ${fmtMoney(o.total||0)} · Оплач. ${fmtMoney(getOrderPaidAmount(o))} · <span style="color:var(--accent)">Борг ${fmtMoney(getOrderDebtAmount(o))}</span></div>
     <div class="gap-btns mt no-print"><input type="number" id="pay_${o.id}" placeholder="${getOrderDebtAmount(o)}" style="max-width:130px"><button class="btn btn-red btn-sm" onclick="settleDebt('${o.id}')">💵 Погасити</button></div>
   </div>`).join('');
@@ -1842,6 +1854,7 @@ function importData(e){
   reader.onload=function(ev){
     try{
       const data=JSON.parse(ev.target.result);
+      ['orders','clients','tires','warehouse','cashbook','usedTires','marketPrices','aiLogs'].forEach(k=>{ if(data[k]) gtSafeIds(data[k]); });
       if(data.orders) { orders=data.orders; save('orders',orders); }
       if(data.clients) { clients=data.clients; save('clients',clients); }
       if(data.tires) { tires=data.tires; save('tires',tires); }
@@ -2098,7 +2111,7 @@ function taiClientName(id){ const c=(clients||[]).find(x=>x.id===id); return c?(
 function taiClientOptions(sel){
   return '<option value="">— не вказано —</option>'+(clients||[]).slice()
     .sort((a,b)=>(''+(a.name||'')).localeCompare(''+(b.name||'')))
-    .map(c=>`<option value="${c.id}"${sel===c.id?' selected':''}>${(c.name||'Без імені')}${c.phone?' · '+c.phone:''}</option>`).join('');
+    .map(c=>`<option value="${escH(c.id)}"${sel===c.id?' selected':''}>${escH(c.name||'Без імені')}${c.phone?' · '+escH(c.phone):''}</option>`).join('');
 }
 function taiDealShort(dt){ return dt==='реалізація'?'реаліз.':(dt==='зберігання'?'зберіг.':'куплено'); }
 // прибуток без мутації (для відображення)
@@ -2164,7 +2177,7 @@ function renderTaiStock(){
       const pr = taiProfitOf(t);
       const prCol = (t.status==='продано'||pr) ? `<b style="color:${pr>=0?'var(--green)':'var(--accent)'}">${fmtMoney(pr)}</b>` : '—';
       return `<tr onclick="taiEditUsedTire('${t.id}')" style="cursor:pointer">
-        <td>${[t.brand,t.model].filter(Boolean).join(' ')||'—'}<br><small style="color:var(--text-dim)">${t.size||''} · ${taiDealShort(dt)}</small></td>
+        <td>${escH([t.brand,t.model].filter(Boolean).join(' ')||'—')}<br><small style="color:var(--text-dim)">${escH(t.size||'')} · ${taiDealShort(dt)}</small></td>
         <td>${buyCol}</td><td>${sale}</td><td>${prCol}</td>
         <td>${taiStatusBadge(t.status)}${t.paymentStatus?'<br>'+taiPayBadge(t):''}</td>
         <td style="white-space:nowrap"><button class="btn btn-dark btn-sm" onclick="event.stopPropagation();taiSetStatus('${t.id}')">📌</button> <button class="btn btn-dark btn-sm" onclick="event.stopPropagation();taiDelUsedTire('${t.id}')">🗑</button></td>
@@ -2189,7 +2202,7 @@ function renderTaiStock(){
       <div class="row">
         ${t.photo?`<img class="tai-thumb" src="${t.photo}">`:''}
         <div style="flex:1;min-width:0">
-          <div style="font-weight:700">${[t.brand,t.model].filter(Boolean).join(' ')||'Без назви'} · ${t.size||''}</div>
+          <div style="font-weight:700">${escH([t.brand,t.model].filter(Boolean).join(' ')||'Без назви')} · ${escH(t.size||'')}</div>
           <div style="font-size:.76rem;color:var(--text-dim)">${taiDealShort(dt)} · DOT ${t.dotYear||'—'} · протектор ${t.treadPercent||0}%${t.buyerClientId?' · покупець '+taiClientName(t.buyerClientId):''}</div>
           <div style="font-size:.82rem;margin-top:3px">${fin.join(' · ')}</div>
           <div style="margin-top:5px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">${taiStatusBadge(t.status)} ${taiPayBadge(t)}</div>
@@ -2219,7 +2232,7 @@ function taiEditUsedTire(id){ const t=usedTires.find(x=>x.id===id); if(t) taiUse
 function taiUsedTireModal(id,t){
   t=t||{}; window._taiModalPhoto=t.photo||''; gtEnsureDatalists();
   const dt=t.dealType||'куплено';
-  const esc=v=>(''+(v==null?'':v)).replace(/"/g,'&quot;');
+  const esc=escH;
   openModal(`<h3>${id?'Редагувати':'Шина в склад'} (попередній перегляд)</h3>
     <label>Тип угоди</label>
     <select id="uDeal" onchange="taiDealToggle()">${TAI_DEAL.map(s=>`<option value="${s}"${dt===s?' selected':''}>${s}</option>`).join('')}</select>
@@ -2457,7 +2470,7 @@ function renderTaiMarket(){
       <div class="tai-card"><div class="row"><div style="flex:1;min-width:0">
         <div style="font-weight:700">${[r.brand,r.model,r.size].filter(Boolean).join(' ')||'—'}</div>
         <div style="font-size:.8rem;color:var(--text-dim)">мін ${fmtMoney(r.minPrice||0)} · сер ${fmtMoney(r.avgPrice||0)} · реком <b>${fmtMoney(r.recPrice||0)}</b> · ${r.checkedAt||''}</div>
-        ${r.sources?`<div style="font-size:.74rem;color:var(--text-dim)">${r.sources}</div>`:''}
+        ${r.sources?`<div style="font-size:.74rem;color:var(--text-dim)">${escH(r.sources)}</div>`:''}
       </div></div>
       <div class="gap-btns mt" style="margin-top:8px">
         <button class="btn btn-dark btn-sm" onclick="taiMarketUse('${r.id}')">🧮 В калькулятор</button>
@@ -3319,7 +3332,7 @@ function oraiLinks(){
   const q=encodeURIComponent(term);
   const links=[['OLX','https://www.olx.ua/uk/list/q-'+q+'/'],['Prom.ua','https://prom.ua/ua/search?search_term='+q],['Rozetka','https://rozetka.com.ua/ua/search/?text='+q],['Google','https://www.google.com/search?q='+q+'+%D1%88%D0%B8%D0%BD%D0%B0+%D1%86%D1%96%D0%BD%D0%B0']];
   const el=document.getElementById('oraiLinksBox');
-  if(el) el.innerHTML='<div style="font-size:.8rem;color:var(--text-dim);margin:8px 0 6px">🔎 Пошук «'+term+'» (нова вкладка):</div>'+
+  if(el) el.innerHTML='<div style="font-size:.8rem;color:var(--text-dim);margin:8px 0 6px">🔎 Пошук «'+escH(term)+'» (нова вкладка):</div>'+
     links.map(l=>'<a href="'+l[1]+'" target="_blank" rel="noopener" class="btn btn-dark" style="display:block;text-align:left;margin-bottom:6px;text-decoration:none">'+l[0]+' ↗</a>').join('');
 }
 // Блок налаштувань API (ховається у згорнутому <details>)
@@ -3820,7 +3833,7 @@ function marketAgentClearPrices(){
 
 // ============ ДІЇ КНОПОК ТАБЛИЦІ ПРОДАВЦІВ ============
 function gtMarketCall(phone){ if(!phone){ alert('Телефон постачальника не вказаний (додайте у ⚙️ Постачальники)'); return; } location.href='tel:'+phone; }
-function gtMarketOpenUrl(url){ if(!url){ alert('Пряме посилання на товар відсутнє'); return; } window.open(url,'_blank','noopener'); }
+function gtMarketOpenUrl(url){ if(!url){ alert('Пряме посилання на товар відсутнє'); return; } if(!/^https?:\/\//i.test(url)){ alert('Посилання не схоже на сайт (http/https)'); return; } window.open(url,'_blank','noopener'); }
 function gtMarketToggleFav(offerId){
   const o=tireMarketPrices.find(function(x){return x.id===offerId;}); if(!o) return;
   const sup=gtMarketSupplierByName(o.sellerName);
@@ -3882,11 +3895,11 @@ function renderTireMarketPanel(){
       const info=getMarketPriceForTire(t.brand,t.model,t.size); if(!info) return '';
       const name=[t.brand,t.model,t.size].filter(Boolean).join(' ')||'—';
       return '<div class="card" style="margin-bottom:12px">'+
-        '<div style="font-family:\'Oswald\';font-size:1.05rem;color:var(--text)">'+name+'</div>'+
+        '<div style="font-family:\'Oswald\';font-size:1.05rem;color:var(--text)">'+escH(name)+'</div>'+
         '<div style="font-size:.84rem;color:var(--text-dim);margin:4px 0 8px">'+
           'мін <b>'+fmtMoney(info.marketMinPrice)+'</b> · сер '+fmtMoney(info.marketAvgPrice)+
           ' · реком. продажу <b style="color:var(--green)">'+fmtMoney(info.recommendedSalePrice)+'</b>'+
-          ' · перевірено '+(info.lastChecked||'')+'</div>'+
+          ' · перевірено '+escH(info.lastChecked||'')+'</div>'+
         renderSupplierTable(info.tireKey)+
         '</div>';
     }).join('');
@@ -3924,18 +3937,18 @@ function renderSupplierTable(tireKey){
     return '<div style="border-top:1px solid rgba(255,255,255,.08);padding:8px 0">'+
       '<div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">'+
         '<div style="flex:1;min-width:140px">'+
-          '<b>'+(o.sellerName||'—')+fav+'</b> <span style="font-size:.72rem;color:var(--text-dim)">#'+(o.sourcePriority||99)+'</span><br>'+
-          '<span style="font-size:.8rem;color:var(--text-dim)">'+(o.city||'')+(o.availability?(' · '+o.availability):'')+(o.year?(' · '+o.year+'р'):'')+'</span>'+
+          '<b>'+escH(o.sellerName||'—')+fav+'</b> <span style="font-size:.72rem;color:var(--text-dim)">#'+escH(o.sourcePriority||99)+'</span><br>'+
+          '<span style="font-size:.8rem;color:var(--text-dim)">'+escH(o.city||'')+(o.availability?(' · '+escH(o.availability)):'')+(o.year?(' · '+escH(o.year)+'р'):'')+'</span>'+
         '</div>'+
         '<div style="text-align:right;font-weight:700;white-space:nowrap">'+fmtMoney(o.price||0)+'</div>'+
       '</div>'+
       '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:6px">'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketCall(\''+(o.sellerPhone||'').replace(/'/g,'')+'\')">📞</button>'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketOpenUrl(\''+(o.productUrl||o.sellerWebsite||'').replace(/'/g,'')+'\')">🔗 Товар</button>'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketToggleFav(\''+o.id+'\')">⭐</button>'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketToStock(\''+o.id+'\')">📦 Склад</button>'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketToOrder(\''+o.id+'\')">🧾 Заказ</button>'+
-        '<button class="btn btn-dark btn-sm" onclick="gtMarketEvalUsed(\''+o.id+'\')">♻️ Б/У</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketCall(\''+escH(String(o.sellerPhone||'').replace(/['\\]/g,''))+'\')">📞</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketOpenUrl(\''+escH(String(o.productUrl||o.sellerWebsite||'').replace(/['\\]/g,''))+'\')">🔗 Товар</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketToggleFav(\''+safeId(o.id)+'\')">⭐</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketToStock(\''+safeId(o.id)+'\')">📦 Склад</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketToOrder(\''+safeId(o.id)+'\')">🧾 Заказ</button>'+
+        '<button class="btn btn-dark btn-sm" onclick="gtMarketEvalUsed(\''+safeId(o.id)+'\')">♻️ Б/У</button>'+
       '</div>'+
     '</div>';
   }).join('');
@@ -4408,7 +4421,7 @@ function renderHome(){
   if(on('recent')){
     const rec=[...(orders||[])].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
     html+=`<div class="card mt"><h3 style="margin-bottom:8px">🕓 Останні замовлення</h3>`;
-    html+= rec.length? rec.map(o=>`<div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="viewOrder('${o.id}')"><span style="font-size:0.84rem">#${o.orderNumber||o.id.slice(-5).toUpperCase()} · ${escH(o.clientName||'—')}</span><b style="font-family:'Oswald'">${fmtMoney(o.total||0)}</b></div>`).join('') : '<div style="color:var(--text-dim);font-size:0.84rem">Поки порожньо</div>';
+    html+= rec.length? rec.map(o=>`<div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="viewOrder('${o.id}')"><span style="font-size:0.84rem">#${escH(o.orderNumber||String(o.id).slice(-5).toUpperCase())} · ${escH(o.clientName||'—')}</span><b style="font-family:'Oswald'">${fmtMoney(o.total||0)}</b></div>`).join('') : '<div style="color:var(--text-dim);font-size:0.84rem">Поки порожньо</div>';
     html+=`</div>`;
   }
   if(!html) html='<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Немає блоків. Натисни «✏️ Налаштувати».</div>';

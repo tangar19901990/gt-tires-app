@@ -14,7 +14,8 @@
     "test:backup": "node backup-test.js",
     "test:date": "node order-date-test.js",
     "test:xss": "node bookings-xss-test.js",
-    "test:miniapp": "node miniapp-admin-test.js"
+    "test:miniapp": "node miniapp-admin-test.js",
+    "test:crmxss": "node crm-xss-test.js"
   },
   "dependencies": {
     "jsdom": "^24.0.0"

@@ -27,6 +27,7 @@ const SUITES = [
   { file: 'order-date-test.js', name: 'Ручна дата заказ-наряду' },
   { file: 'bookings-xss-test.js', name: 'Заявки Mini App: XSS не проходить' },
   { file: 'miniapp-admin-test.js', name: 'Mini App: запис лише для адміна з токеном' },
+  { file: 'crm-xss-test.js',     name: 'CRM: XSS у списках не проходить' },
 ];
 
 let failed = 0;
