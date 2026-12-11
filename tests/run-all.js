@@ -37,8 +37,10 @@ for (const s of SUITES) {
   const full = path.join(__dirname, s.file);
 
   if (!fs.existsSync(full)) {
-    console.log(`\n⚠️  ${s.file} — файл не знайдено, пропускаю`);
-    results.push({ ...s, status: 'skip' });
+    // тест із переліку зник або перейменований — це провал, а не пропуск
+    console.log(`\n❌ ${s.file} — файл не знайдено`);
+    failed++;
+    results.push({ ...s, status: 'fail' });
     continue;
   }
 

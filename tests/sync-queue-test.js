@@ -14,6 +14,8 @@ const code = [
   grab(/function _q\(\)\{[^\n]*/, '_q'),
   grab(/function _compactQ\([^\n]*/, '_compactQ'),
   grab(/let _qErr[^\n]*/, '_qErr'),
+  grab(/let _qMem[^\n]*/, '_qMem'),
+  grab(/let _qSeq[^\n]*/, '_qSeq'),
   grab(/function _setQ\([^\n]*/, '_setQ'),
   grab(/function enqueue\([^\n]*/, 'enqueue'),
   grab(/async function flushQueue\(\)\{[^\n]*/, 'flushQueue'),
@@ -27,6 +29,7 @@ function sandbox(opts) {
   };
   const env = { localStorage, navigator: { onLine: true }, _session: { access_token: 'x' }, updateSyncStatus: () => {}, console: { warn: () => {} },
     getSupa: () => (opts && opts.supa) || null };
+  if (opts && opts.seed) store['gt_tires_v4_syncQueue'] = JSON.stringify(opts.seed);
   const keys = Object.keys(env);
   const api = new Function(...keys, code + '\nreturn { _q, _setQ, enqueue, flushQueue, err: () => (typeof _qErr !== \'undefined\' ? _qErr : null) };')(...keys.map(k => env[k]));
   return api;
@@ -74,7 +77,34 @@ function sandbox(opts) {
   api = sandbox({ quota: 200 });
   for (let i = 0; i < 20; i++) api.enqueue('v4_orders', { id: 'q' + i, total: i });
   t('переповнення пам\'яті показується як помилка', !!api.err() && /не вміщається/.test(api.err()));
+  const before = api._q().length;
+  api.enqueue('v4_orders', { id: 'newest', total: 99 });
+  t('при переповненні найновіша зміна не губиться (тримається в пам\'яті)', api._q().length === before + 1 && api._q().some(x => x.row.id === 'newest'));
   t('статус синхронізації показує помилку черги', /if \(_qErr\) txt \+=/.test(src));
+
+  // Стара черга без змін під час відправки: після успіху черга порожня
+  const api3 = sandbox({ supa: { from: () => ({ upsert: async () => ({ error: null }) }) }, seed: [
+    { table: 'v4_orders', row: { id: 'r1', total: 1 } },
+    { table: 'v4_orders', row: { id: 'r1', total: 2 } },
+  ] });
+  await api3.flushQueue();
+  t('після відправки старої черги не лишається застарілої версії', api3._q().length === 0);
+
+  // Стара черга (до стиснення) з двома версіями рядка: після відправки стара версія не лишається
+  let api2;
+  const sup2 = { from: () => ({ upsert: async (rows) => {
+    api2.enqueue('v4_orders', { id: 'r1', total: 3 });   // нова зміна того ж рядка під час відправки
+    return { error: null };
+  } }) };
+  api2 = sandbox({ supa: sup2, seed: [
+    { table: 'v4_orders', row: { id: 'r1', total: 1 } },
+    { table: 'v4_orders', row: { id: 'r1', total: 2 } },
+    { table: 'v4_orders', row: { id: 'r2', total: 7 } },
+  ] });
+  await api2.flushQueue();
+  const rest = api2._q();
+  t('стара версія рядка не лишається після відправки', !rest.some(x => x.row.total === 1 || x.row.total === 2));
+  t('нова версія того ж рядка, додана під час відправки, лишається', rest.length === 1 && rest[0].row.total === 3);
 
   console.log('\n' + '='.repeat(40));
   if (failed) { console.log('❌ ЗНАЙДЕНО ПРОБЛЕМ: ' + failed); process.exit(1); }
