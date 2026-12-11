@@ -56,7 +56,8 @@ begin
     select * into v_lead from leads where id = p_lead_id;
   end if;
 
-  select * into v_exist from licenses where client_slug = v_slug;
+  -- for update: два одночасні продовження не перезапишуть одне одного
+  select * into v_exist from licenses where client_slug = v_slug for update;
 
   v_name := coalesce(nullif(trim(coalesce(p_business_name,'')),''),
                      v_lead.shop_name, v_exist.business_name, v_slug);

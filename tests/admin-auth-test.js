@@ -19,6 +19,15 @@ console.log('GT Tires — адмінка ліцензій: вхід власни
 const lic = fs.readFileSync(path.join(ROOT, 'licenses.html'), 'utf-8');
 check(/id="lgEmail"/.test(lic) && /GTDB\.signIn\(/.test(lic), 'licenses.html: вхід email + пароль');
 check(!/setItem\(\s*['"]gt_admin_pw/.test(lic), 'licenses.html: пароль не зберігається');
+// пароль (змінна pw чи поле #pw) не потрапляє в жоден setItem, під будь-яким ключем
+check(!(lic.match(/setItem\([^;]*\)/g) || []).some(c => /\bpw\b|getElementById\(['"]pw['"]\)|password/i.test(c)),
+  'licenses.html: пароль не пишеться в сховище під жодним ключем');
+check(/function denied\(/.test(lic) && /if \(denied\(e\)\) \{ logout\(\); return; \}/.test(lic),
+  'licenses.html: прострочений вхід у формі продовження повертає до входу');
+check(/openApp\(saved\)\.catch\(function\(e\)\{[\s\S]{0,200}if \(denied\(e\)\)/.test(lic),
+  'licenses.html: збій мережі при відкритті не стирає збережений вхід');
+check(/catch\(function\(e\)\{\s*GTDB\.setToken\(null\)/.test(lic),
+  'licenses.html: відхилений токен прибирається з GTDB');
 check(!/p_token:\s*(pw|TOKEN)\b/.test(lic), 'licenses.html: пароль не йде в p_token');
 
 // gtdb.js: після входу запити йдуть з токеном користувача
@@ -59,6 +68,7 @@ Promise.resolve()
     for (const f of fns) {
       const m = sql.match(new RegExp('create or replace function public\\.' + f + '\\([\\s\\S]*?end; \\$function\\$;', 'i'));
       check(!!m && /v4_is_owner\(\)/.test(m[0]) && !/admin_check\(/.test(m[0]), f + ': пускає лише власника');
+      if (f === 'admin_grant') check(!!m && /from licenses where client_slug = v_slug for update/.test(m[0]), 'admin_grant: рядок ліцензії блокується на час продовження');
       check(new RegExp('revoke execute on function public\\.' + f + '\\([^)]*\\) from public, anon', 'i').test(sql), f + ': anon не може викликати');
     }
     console.log('\n' + '='.repeat(40));

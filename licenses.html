@@ -190,9 +190,15 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;fl
     });
   }
 
+  // 401/403 від бази: токен прострочений або акаунт не власник
+  function denied(e){ return /Немає доступу/.test((e && e.message) || ''); }
+
   function openApp(at){
     GTDB.setToken(at);
-    return GTDB.rpc('admin_licenses', { p_token: '' }).then(function(rows){
+    return GTDB.rpc('admin_licenses', { p_token: '' }).catch(function(e){
+      GTDB.setToken(null);            // відхилений токен не лишається в GTDB
+      throw e;
+    }).then(function(rows){
       TOKEN = at;
       try { sessionStorage.setItem(SS_AT, at); } catch(e){}
       LIC = rows || [];
@@ -210,9 +216,10 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;fl
 
   try {
     var saved = sessionStorage.getItem(SS_AT);
-    if (saved) openApp(saved).catch(function(){
-      try { sessionStorage.removeItem(SS_AT); } catch(e){}
-      GTDB.setToken(null);
+    if (saved) openApp(saved).catch(function(e){
+      // стираємо збережений вхід лише коли база його відхилила; збій мережі — просто повідомлення
+      if (denied(e)) { try { sessionStorage.removeItem(SS_AT); } catch(x){} }
+      document.getElementById('gateMsg').textContent = denied(e) ? 'Сесія скінчилась, увійди знову' : e.message;
     });
   } catch(e){}
 
@@ -424,6 +431,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;fl
           'доступ до ' + fmtDate(r && r.paid_until), 'ok');
       refresh();
     }).catch(function(e){
+      if (denied(e)) { logout(); return; }   // сесія скінчилась — назад до входу
       m.className = 'msg err'; m.textContent = e.message;
     }).then(function(){
       btn.disabled = false;
@@ -463,7 +471,7 @@ header{display:flex;justify-content:space-between;align-items:center;gap:10px;fl
       .replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
   function say(t, cls){
-    if (cls === 'err' && /Немає доступу/.test(t||'')) { logout(); return; }  // сесія скінчилась
+    if (cls === 'err' && /Немає доступу/.test(t||'')) { logout(); return; }  // сесія скінчилась (усі виклики rpc, крім форми продовження, ідуть сюди)
     var m = document.getElementById('msg');
     m.textContent = t; m.className = 'msg ' + (cls||'');
     if (t){ clearTimeout(say._t); say._t = setTimeout(function(){ m.textContent=''; }, 7000); }
