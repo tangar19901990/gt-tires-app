@@ -55,6 +55,20 @@
     });
   }
 
+  /* Вхід через Supabase Auth (email + пароль). Повертає access_token. */
+  function signIn(email, password) {
+    return fetch(URL + '/auth/v1/token?grant_type=password', {
+      method: 'POST',
+      headers: { 'apikey': KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email, password: password })
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) {
+        if (!r.ok || !j.access_token) throw new Error('Невірний email або пароль');
+        return j.access_token;
+      });
+    });
+  }
+
   function readableError(status, body) {
     var msg = body;
     try {
@@ -71,7 +85,8 @@
   window.GTDB = {
     url: URL,
     insert: insert,
-    rpc: rpc
+    rpc: rpc,
+    signIn: signIn
   };
 
 })();

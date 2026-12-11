@@ -4,7 +4,7 @@
    Окремий файл. app.js НЕ чіпається.
    Підключається ПІСЛЯ app.js у gt-tires-v4-supabase-ready.html
 
-   ЯК ЗМІНИТИ ПІН       → TS_PIN нижче
+   ДОСТУП              → лише після входу в CRM (Supabase Auth)
    ЯК ДОДАТИ ПУНКТ МЕНЮ → додати блок у TS_MENU
    ============================================================ */
 
@@ -13,7 +13,6 @@
 
   /* ---------- НАЛАШТУВАННЯ ---------- */
 
-  var TS_PIN = '2606';              // ← ПІН-КОД ВХОДУ. Зміни на свій.
   var TS_LOCK_AFTER_MIN = 30;       // через скільки хвилин бездіяльності знову питати пін
 
   /* ---------- ПУНКТИ МЕНЮ ----------
@@ -113,9 +112,7 @@
 
       '<div class="ts-gate" id="tsGate">' +
         '<div class="ts-gate-ico">🔒</div>' +
-        '<div class="ts-gate-txt">Введи пін-код</div>' +
-        '<input class="ts-pin" id="tsPin" type="password" inputmode="numeric" ' +
-               'autocomplete="off" placeholder="••••">' +
+        '<div class="ts-gate-txt">Спершу увійдіть у CRM (екран входу). Потім натисніть «Відкрити».</div>' +
         '<button class="ts-btn ts-btn-red" id="tsPinGo">Відкрити</button>' +
         '<div class="ts-err" id="tsErr"></div>' +
       '</div>' +
@@ -129,9 +126,6 @@
     document.body.appendChild(side);
 
     document.getElementById('tsPinGo').onclick = tryPin;
-    document.getElementById('tsPin').addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') tryPin();
-    });
     document.getElementById('tsLock').onclick = lock;
 
     var btn = document.createElement('button');
@@ -203,8 +197,8 @@
 
     if (open && !unlocked()) {
       setTimeout(function () {
-        var p = document.getElementById('tsPin');
-        if (p) { p.value = ''; p.focus(); }
+        var b = document.getElementById('tsPinGo');
+        if (b) b.focus();
       }, 260);
     }
   }
@@ -222,19 +216,18 @@
     } catch (e) { return false; }
   }
 
+  /* Доступ — лише для користувача, що увійшов через Supabase Auth.
+     Справжній захист даних — RLS у базі; ця перевірка лише ховає панель. */
   function tryPin() {
-    var p = document.getElementById('tsPin');
     var e = document.getElementById('tsErr');
-    if (!p) return;
-    if (p.value.trim() === TS_PIN) {
+    var logged = false;
+    try { logged = (typeof _session !== 'undefined') && !!_session; } catch (x) {}
+    if (logged) {
       try { sessionStorage.setItem(LS_OK, String(Date.now())); } catch (x) {}
       e.textContent = '';
-      p.value = '';
       showBody();
     } else {
-      e.textContent = 'Невірний код';
-      p.value = '';
-      p.focus();
+      e.textContent = 'Спершу увійдіть у CRM';
     }
   }
 

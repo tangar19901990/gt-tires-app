@@ -236,7 +236,7 @@ function renderCatTiles(){
       let ci=-1; for(let j=PRICE_LIST.indexOf(it)-1;j>=0;j--){ if(PRICE_LIST[j].cat!==undefined && PRICE_LIST[j].id===undefined){ ci=PRICE_LIST[j].cat; break; } }
       return ci===i;
     }).length;
-    html += `<div class="cat-tile${activeCatFilter===i?' active':''}" style="background:${c.color}22;color:${c.color};border-color:${activeCatFilter===i?c.color:'transparent'}" onclick="setCatFilter(${i})"><span class="tile-icon">${CAT_ICONS[i]?('<img class="tileimg" src="'+CAT_ICONS[i]+'">'):c.icon}</span>${c.name}<span class="tile-count">${itemCount} поз.</span></div>`;
+    html += `<div class="cat-tile${activeCatFilter===i?' active':''}" style="background:${c.color}22;color:${c.color};border-color:${activeCatFilter===i?c.color:'transparent'}" onclick="setCatFilter(${i})"><span class="tile-icon">${CAT_ICONS[i]?('<img class="tileimg" src="'+CAT_ICONS[i]+'">'):c.icon}</span>${escH(c.name)}<span class="tile-count">${itemCount} поз.</span></div>`;
   });
   el.innerHTML = html;
 }
@@ -300,10 +300,10 @@ function delCustomService(id){ id=+id; if(!confirm('Видалити власн�
 function toggleQuick(id){ id=+id; if(quickServices.includes(id)) quickServices=quickServices.filter(q=>q!==id); else quickServices.push(id); save('quickSvc',quickServices); renderPrice(); if(document.getElementById('oQuick')) renderOrderQuick(); }
 function renderOrderQuick(){
   const el=document.getElementById('oQuick'); if(!el) return;
-  const list = quickServices.map(id=>{ const x=findSvc(id); if(!x) return ''; return `<div onclick="addOrderSvc(${x.id})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.82rem"><span>${x.name}</span><b style="color:var(--red-light)">${fmtMoney(x.price)}</b></div>`; }).join('');
+  const list = quickServices.map(id=>{ const x=findSvc(id); if(!x) return ''; return `<div onclick="addOrderSvc(${x.id})" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-bottom:1px solid var(--border);cursor:pointer;font-size:0.82rem"><span>${escH(x.name)}</span><b style="color:var(--red-light)">${fmtMoney(x.price)}</b></div>`; }).join('');
   const popular = getPopularOrderServices(6).filter(x=>!quickServices.includes(x.id));
   const popularHtml = popular.length
-    ? `<div class="order-popular-box"><div class="order-popular-title">🔥 Популярні з історії</div><div class="order-popular-list">${popular.map(x=>`<button type="button" class="order-chip" onclick="addOrderSvc(${x.id})"><span>${x.name}</span><b>${fmtMoney(x.price)}</b></button>`).join('')}</div></div>`
+    ? `<div class="order-popular-box"><div class="order-popular-title">🔥 Популярні з історії</div><div class="order-popular-list">${popular.map(x=>`<button type="button" class="order-chip" onclick="addOrderSvc(${x.id})"><span>${escH(x.name)}</span><b>${fmtMoney(x.price)}</b></button>`).join('')}</div></div>`
     : `<div class="order-popular-empty">Ще немає історії — хіти з'являться автоматично</div>`;
   el.innerHTML = `<button type="button" class="btn btn-dark btn-sm" style="width:100%;display:flex;justify-content:space-between;align-items:center;font-size:0.8rem" onclick="toggleQuickPanel()"><span>⭐ Швидкі послуги (${quickServices.length})</span><span id="oQuickArrow">▾</span></button>
     <div id="oQuickList" style="display:none;border:1px solid var(--border);border-radius:8px;margin-top:6px;overflow:hidden">
@@ -490,7 +490,7 @@ async function fetchServerOrderNumber(){ const sp=getSupa(); if(!sp||!navigator.
 async function assignServerNumbers(){ let changed=false; for(const o of (orders||[])){ if(o.numSrc==='temp'){ const n=await fetchServerOrderNumber(); if(n){ o.orderNumber=n; o.numSrc='server'; changed=true; } else break; } } if(changed){ save('orders',orders); if(typeof renderOrders==='function')renderOrders(); if(typeof renderDebtors==='function')renderDebtors(); } }
 function priceRow(item,isCustom,cols){
   const p=effPrice(item); const edited=priceOverrides[item.id]!=null; const star=quickServices.includes(item.id)?'⭐':'☆';
-  let r=`<tr><td>${isCustom?'•':item.id}</td><td>${item.name}</td><td><b ${edited?'style="color:var(--red-light)"':''}>${fmtMoney(p)}</b></td>`;
+  let r=`<tr><td>${isCustom?'•':item.id}</td><td>${escH(item.name)}</td><td><b ${edited?'style="color:var(--red-light)"':''}>${fmtMoney(p)}</b></td>`;
   if(topSecret) r+=`<td class="ts-price">${fmtMoney(Math.round(p*0.35))}</td>`;
   r+=`<td style="white-space:nowrap"><span style="cursor:pointer" onclick="toggleQuick(${item.id})">${star}</span> <span style="cursor:pointer" onclick="editPrice(${item.id})">✏️</span>${edited?` <span style="cursor:pointer" title="Скинути" onclick="resetPrice(${item.id})">↩️</span>`:''}${isCustom?` <span style="cursor:pointer" onclick="delCustomService(${item.id})">🗑️</span>`:''}</td></tr>`;
   return r;
@@ -508,7 +508,7 @@ function renderPrice(){
     if(q && !item.name.toLowerCase().includes(q)) return;
     const catMeta = CAT_META[currentCat] || {name:'?',color:'#999',icon:''};
     if(!html.includes(`data-cidx="${currentCat}"`)){
-      html += `<tr class="cat-row" data-cidx="${currentCat}"><td colspan="${cols}">${catMeta.icon} ${catMeta.name}</td></tr>`;
+      html += `<tr class="cat-row" data-cidx="${currentCat}"><td colspan="${cols}">${catMeta.icon} ${escH(catMeta.name)}</td></tr>`;
     }
     html += priceRow(item,false,cols);
   });
@@ -674,7 +674,7 @@ function filterOrders(){
   const q = (document.getElementById('orderSearch')?.value||'').toLowerCase();
   const filter = window._orderListFilter||'all';
   const list = orders.filter(o => {
-    const s = `${o.id} ${o.orderNumber||''} ${o.car||''} ${o.plate||''} ${o.clientName||''} ${o.phone||''}`.toLowerCase();
+    const s = `${o.id} ${o.orderNumber||''} ${escH(o.car||'')} ${escH(o.plate||'')} ${escH(o.clientName||'')} ${escH(o.phone||'')}`.toLowerCase();
     if(q && !s.includes(q)) return false;
     if(filter==='all') return true;
     if(filter==='debt') return getOrderDebtAmount(o)>0;
@@ -702,8 +702,8 @@ function filterOrders(){
         </div>
       </div>
       <div style="margin-top:6px;font-size:0.85rem">
-        <div>🚗 ${o.car||'—'} ${o.plate?'· '+o.plate:''}</div>
-        <div>👤 ${o.clientName||'—'} ${o.phone?'• '+o.phone:''}</div>
+        <div>🚗 ${escH(o.car||'—')} ${o.plate?'· '+o.plate:''}</div>
+        <div>👤 ${escH(o.clientName||'—')} ${o.phone?'• '+o.phone:''}</div>
         <div style="color:var(--text-dim);font-size:0.78rem">${fmtDate(o.date)}</div>
       </div>
       <div style="margin-top:6px;font-family:'Oswald';font-size:1.1rem">${fmtMoney(o.total||0)}${debt>0?' <span style="color:var(--accent);font-size:0.82rem">• борг '+fmtMoney(debt)+'</span>':''}${topSecret?' <span class="ts-price">(майстер: '+fmtMoney(Math.round((o.total||0)*0.35))+')</span>':''}</div>
@@ -998,11 +998,11 @@ function renderOrderPickList(){
   else { el.style.cssText=''; el.className='osvc-grid'; }
   let h=''; let currentCat=-1; let count=0;
   const mkGrid=(item)=>{ const p=effPrice(item); const added=window._orderSvcs.some(s=>s.id===item.id);
-    return `<button type="button" class="osvc-btn${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}" onclick="addOrderSvc(${item.id})"><span class="sn">${item.name}</span><span class="sp">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
+    return `<button type="button" class="osvc-btn${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}" onclick="addOrderSvc(${item.id})"><span class="sn">${escH(item.name)}</span><span class="sp">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
   const mkList=(item)=>{ const p=effPrice(item); const added=window._orderSvcs.some(s=>s.id===item.id); const r=svcRadius(item.name);
-    return `<button type="button" onclick="addOrderSvc(${item.id})" class="osvc-row${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:${added?'rgba(224,31,38,.15)':'#141414'};border:1px solid ${added?'var(--red,#e01f26)':'#2a2a2a'};border-radius:10px;padding:10px 12px;color:#fff">${r?`<span style="font-family:'Oswald';font-weight:700;font-size:1.3rem;color:var(--red,#e01f26);min-width:52px">${r}</span>`:''}<span style="flex:1;font-size:0.86rem;line-height:1.25">${item.name}</span><span style="font-weight:700;color:#4ade80;white-space:nowrap">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
+    return `<button type="button" onclick="addOrderSvc(${item.id})" class="osvc-row${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:${added?'rgba(224,31,38,.15)':'#141414'};border:1px solid ${added?'var(--red,#e01f26)':'#2a2a2a'};border-radius:10px;padding:10px 12px;color:#fff">${r?`<span style="font-family:'Oswald';font-weight:700;font-size:1.3rem;color:var(--red,#e01f26);min-width:52px">${r}</span>`:''}<span style="flex:1;font-size:0.86rem;line-height:1.25">${escH(item.name)}</span><span style="font-weight:700;color:#4ade80;white-space:nowrap">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
   const mkSlider=(item)=>{ const p=effPrice(item); const added=window._orderSvcs.some(s=>s.id===item.id); const r=svcRadius(item.name);
-    return `<button type="button" onclick="addOrderSvc(${item.id})" class="osvc-slide${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}flex:0 0 auto;width:128px;display:flex;flex-direction:column;align-items:center;gap:6px;background:${added?'rgba(224,31,38,.15)':'#141414'};border:1px solid ${added?'var(--red,#e01f26)':'#2a2a2a'};border-radius:12px;padding:12px 8px;color:#fff">${r?`<span style="font-family:'Oswald';font-weight:700;font-size:1.4rem;color:var(--red,#e01f26)">${r}</span>`:''}<span style="font-size:0.76rem;text-align:center;line-height:1.2;min-height:2.2em">${item.name}</span><span style="font-weight:700;color:#4ade80">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
+    return `<button type="button" onclick="addOrderSvc(${item.id})" class="osvc-slide${added?' added':''}${svcCls(item.id)}" style="${svcVar(item.id)}flex:0 0 auto;width:128px;display:flex;flex-direction:column;align-items:center;gap:6px;background:${added?'rgba(224,31,38,.15)':'#141414'};border:1px solid ${added?'var(--red,#e01f26)':'#2a2a2a'};border-radius:12px;padding:12px 8px;color:#fff">${r?`<span style="font-family:'Oswald';font-weight:700;font-size:1.4rem;color:var(--red,#e01f26)">${r}</span>`:''}<span style="font-size:0.76rem;text-align:center;line-height:1.2;min-height:2.2em">${escH(item.name)}</span><span style="font-weight:700;color:#4ade80">${fmtMoney(p)}${added?' ✓':''}</span>${svcTools(item.id)}</button>`; };
   const mk = mode==='list'?mkList : mode==='slider'?mkSlider : mkGrid;
   PRICE_LIST.forEach(item=>{
     if(item.id===undefined && item.cat!==undefined){ currentCat=item.cat; return; }
@@ -1082,7 +1082,7 @@ function renderSelectedSvcs(){
     const sub = s.price*s.qty; total+=sub;
     h += `<div style="display:flex;align-items:center;gap:6px;padding:6px 0;border-bottom:1px solid var(--border);font-size:0.8rem">
       <button class="btn btn-dark btn-sm" style="padding:2px 6px;font-size:0.7rem" onclick="removeOrderSvc(${s.id})">✕</button>
-      <span style="flex:1;line-height:1.15">${s.name}</span>
+      <span style="flex:1;line-height:1.15">${escH(s.name)}</span>
       <button class="btn btn-dark btn-sm" style="padding:2px 7px" onclick="changeOrderSvcQty(${s.id},-1)">−</button>
       <span style="min-width:18px;text-align:center;font-weight:700">${s.qty}</span>
       <button class="btn btn-dark btn-sm" style="padding:2px 7px" onclick="changeOrderSvcQty(${s.id},1)">+</button>
@@ -1142,7 +1142,7 @@ function renderOrderMatPicker(){
   window._stockIdx={};
   list.forEach(x=>window._stockIdx[x.id]=x);
   if(!list.length){ sel.innerHTML='<option value="">Склад порожній</option>'; return; }
-  sel.innerHTML='<option value="">— товар зі складу —</option>'+list.map(x=>`<option value="${x.id}" ${x.remain<=0?'disabled':''}>${x.name} (зал.: ${x.remain}${x.remain<=0?' · нема':''})</option>`).join('');
+  sel.innerHTML='<option value="">— товар зі складу —</option>'+list.map(x=>`<option value="${x.id}" ${x.remain<=0?'disabled':''}>${escH(x.name)} (зал.: ${x.remain}${x.remain<=0?' · нема':''})</option>`).join('');
 }
 function addOrderMat(){
   const sel=document.getElementById('oMatPick'); const qe=document.getElementById('oMatQty');
@@ -1150,7 +1150,7 @@ function addOrderMat(){
   const idx=(window._stockIdx||{})[sel.value]; if(!idx) return;
   let q=parseInt(qe&&qe.value)||1; if(q<1)q=1;
   if((+idx.remain||0)<=0){ setOrderFeedback('error','На складі більше немає цього матеріалу'); renderOrderMatPicker(); return; }
-  if(q>idx.remain){ setOrderFeedback('error',`Доступно лише ${idx.remain} шт: ${idx.name}`); q=idx.remain; }
+  if(q>idx.remain){ setOrderFeedback('error',`Доступно лише ${idx.remain} шт: ${escH(idx.name)}`); q=idx.remain; }
   window._orderMats=window._orderMats||[];
   const ex=window._orderMats.find(m=>m.id===idx.id);
   if(ex){ ex.qty+=q; } else { window._orderMats.push({id:idx.id,name:idx.name,qty:q,src:idx.src,max:idx.max}); }
@@ -1168,10 +1168,10 @@ function renderOrderMats(){
   const issueMap={}; issues.forEach(x=>issueMap[x.id]=x);
   let html=ms.map((m,i)=>{
     const issue=issueMap[m.id];
-    return `<div class="omat-item${issue?' is-overflow':''}"><span><b>${m.name}</b> × ${m.qty} <small>/ доступно ${m.max}</small>${issue?` <em>− бракує ${issue.missing}</em>`:''}</span><button type="button" onclick="removeOrderMat(${i})">✕</button></div>`;
+    return `<div class="omat-item${issue?' is-overflow':''}"><span><b>${escH(m.name)}</b> × ${m.qty} <small>/ доступно ${m.max}</small>${issue?` <em>− бракує ${issue.missing}</em>`:''}</span><button type="button" onclick="removeOrderMat(${i})">✕</button></div>`;
   }).join('');
   if(issues.length){
-    html+=`<div class="omat-warning">⚠️ На складі не вистачає: ${issues.map(x=>`${x.name} (−${x.missing})`).join(', ')}</div>`;
+    html+=`<div class="omat-warning">⚠️ На складі не вистачає: ${issues.map(x=>`${escH(x.name)} (−${x.missing})`).join(', ')}</div>`;
   }
   el.innerHTML=html;
   updateOrderSubmitState();
@@ -1278,7 +1278,7 @@ function saveNewOrder(){
   if(matIssues.length){
     renderOrderMatPicker();
     renderOrderMats();
-    setOrderFeedback('error','На складі не вистачає: '+matIssues.map(x=>`${x.name} (−${x.missing})`).join(', '));
+    setOrderFeedback('error','На складі не вистачає: '+matIssues.map(x=>`${escH(x.name)} (−${x.missing})`).join(', '));
     return;
   }
   {
@@ -1326,7 +1326,7 @@ function viewOrder(oid){
   window._printOrder=o;
   let svcRows = (o.services||[]).map(s=>`
     <tr>
-      <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:0.85rem">${s.name}</td>
+      <td style="padding:6px 8px;border-bottom:1px solid #ddd;font-size:0.85rem">${escH(s.name)}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:center">${s.qty}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;font-weight:600">${fmtMoney(s.price)}</td>
       <td style="padding:6px 8px;border-bottom:1px solid #ddd;text-align:right;font-weight:700">${fmtMoney(s.price*s.qty)}</td>
@@ -1349,11 +1349,11 @@ function viewOrder(oid){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;font-size:0.82rem;margin-bottom:12px;padding:8px;background:rgba(255,255,255,0.03);border-radius:8px">
         <div><b>№:</b> ${o.orderNumber||o.id.slice(-6).toUpperCase()}</div>
         <div><b>Дата:</b> ${fmtDate(o.date)}</div>
-        <div><b>Клієнт:</b> ${o.clientName||'—'}</div>
-        ${o.company?`<div><b>Фірма:</b> ${o.company}</div>`:''}
-        <div><b>Тел:</b> ${o.phone||'—'}</div>
-        <div><b>Авто:</b> ${o.car||'—'}</div>
-        <div><b>Держномер:</b> ${o.plate||'—'}</div>
+        <div><b>Клієнт:</b> ${escH(o.clientName||'—')}</div>
+        ${o.company?`<div><b>Фірма:</b> ${escH(o.company)}</div>`:''}
+        <div><b>Тел:</b> ${escH(o.phone||'—')}</div>
+        <div><b>Авто:</b> ${escH(o.car||'—')}</div>
+        <div><b>Держномер:</b> ${escH(o.plate||'—')}</div>
         <div><b>Оплата:</b> ${o.paymentType==='cashless'?('Безготівка'+(o.vat?' з ПДВ':'')):o.paymentType==='cash'?'Готівка':'—'}</div>
         <div><b>Оплачено:</b> ${fmtMoney(paidAmount)}</div>
         <div><b>Борг:</b> ${fmtMoney(debtAmount)}</div>
@@ -1438,14 +1438,14 @@ function completeAndCash(oid){
 function renderClients(){ filterClients(); }
 function filterClients(){
   const q=(document.getElementById('clientSearch')?.value||'').toLowerCase();
-  const list=clients.filter(c=>!q||`${c.name} ${c.phone} ${c.car}`.toLowerCase().includes(q));
+  const list=clients.filter(c=>!q||`${escH(c.name)} ${escH(c.phone)} ${escH(c.car)}`.toLowerCase().includes(q));
   if(!list.length){ document.getElementById('clientsList').innerHTML='<p style="color:var(--text-dim);text-align:center;padding:40px">Клієнтів немає</p>'; return; }
   let html='';
   list.forEach(c=>{
     const orderCount=orders.filter(o=>o.clientName===c.name).length;
     html+=`<div class="card">
-      <div class="flex-between"><span style="font-family:'Oswald';color:var(--red-light)">${c.name}</span><span style="font-size:0.75rem;color:var(--text-dim)">Замовлень: ${orderCount}</span></div>
-      <div style="font-size:0.82rem;margin-top:4px">${c.phone||''} ${c.car?'• 🚗 '+c.car:''}</div>
+      <div class="flex-between"><span style="font-family:'Oswald';color:var(--red-light)">${escH(c.name)}</span><span style="font-size:0.75rem;color:var(--text-dim)">Замовлень: ${orderCount}</span></div>
+      <div style="font-size:0.82rem;margin-top:4px">${escH(c.phone||'')} ${c.car?'• 🚗 '+c.car:''}</div>
       <div class="gap-btns mt"><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити клієнта?')){clients=clients.filter(x=>x.id!=='${c.id}');save('clients',clients);renderClients();}">🗑️</button></div>
     </div>`;
   });
@@ -1469,7 +1469,7 @@ function renderTires(){
   let html='<div class="tbl-wrap"><table><thead><tr><th>Розмір</th><th>Бренд</th><th>Сезон</th><th>К-ть</th><th>Ціна</th><th>В боті</th><th></th></tr></thead><tbody>';
   tires.forEach(t=>{
     const seasonIcon = t.season==='winter'?'❄️':t.season==='summer'?'☀️':t.season==='allseason'?'🌦️':'';
-    html+=`<tr><td>${t.size}</td><td>${t.brand||'—'}</td><td>${seasonIcon} ${t.season==='winter'?'Зима':t.season==='summer'?'Літо':t.season==='allseason'?'Всесезон':'—'}</td><td>${t.qty}</td><td><b>${fmtMoney(t.price)}</b></td>
+    html+=`<tr><td>${t.size}</td><td>${escH(t.brand||'—')}</td><td>${seasonIcon} ${t.season==='winter'?'Зима':t.season==='summer'?'Літо':t.season==='allseason'?'Всесезон':'—'}</td><td>${t.qty}</td><td><b>${fmtMoney(t.price)}</b></td>
     <td style="text-align:center">${t.showInBot?'✅':'—'}</td>
     <td><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити?')){tires=tires.filter(x=>x.id!=='${t.id}');save('tires',tires);renderTires();}">🗑️</button></td></tr>`;
   });
@@ -1526,7 +1526,7 @@ function renderWarehouse(){
   if(!warehouse.length){ document.getElementById('warehouseList').innerHTML='<p style="color:var(--text-dim);text-align:center;padding:40px">Склад порожній</p>'; return; }
   let html='<div class="tbl-wrap"><table><thead><tr><th>Назва</th><th>Кількість</th><th>Од.</th><th></th></tr></thead><tbody>';
   warehouse.forEach(w=>{
-    html+=`<tr><td>${w.name}</td><td>${w.qty}</td><td>${w.unit||'шт'}</td>
+    html+=`<tr><td>${escH(w.name)}</td><td>${w.qty}</td><td>${w.unit||'шт'}</td>
     <td><button class="btn btn-dark btn-sm" onclick="if(confirm('Видалити?')){warehouse=warehouse.filter(x=>x.id!=='${w.id}');save('warehouse',warehouse);renderWarehouse();}">🗑️</button></td></tr>`;
   });
   html+='</tbody></table></div>';
@@ -1552,8 +1552,8 @@ function renderDebtors(){
   const el=document.getElementById('debtorsList'); if(!el)return;
   if(!list.length){ el.innerHTML='<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Боргів немає 🎉</div>'; return; }
   el.innerHTML=list.map(o=>`<div class="card" style="margin-bottom:10px">
-    <div class="flex-between"><div><b>#${o.orderNumber||o.id.slice(-5).toUpperCase()}</b> · ${o.clientName||'—'}${o.phone?' · '+o.phone:''}</div><span>${o.paymentType==='cashless'?(o.vat?'🧾':'💳'):'💵'}</span></div>
-    <div style="font-size:0.82rem;color:var(--text-dim);margin:4px 0">${o.car||''} ${o.plate?'· '+o.plate:''} · ${fmtDate(o.date)}</div>
+    <div class="flex-between"><div><b>#${o.orderNumber||o.id.slice(-5).toUpperCase()}</b> · ${escH(o.clientName||'—')}${o.phone?' · '+o.phone:''}</div><span>${o.paymentType==='cashless'?(o.vat?'🧾':'💳'):'💵'}</span></div>
+    <div style="font-size:0.82rem;color:var(--text-dim);margin:4px 0">${escH(o.car||'')} ${o.plate?'· '+o.plate:''} · ${fmtDate(o.date)}</div>
     <div style="font-family:'Oswald';font-size:1.02rem">Сума ${fmtMoney(o.total||0)} · Оплач. ${fmtMoney(getOrderPaidAmount(o))} · <span style="color:var(--accent)">Борг ${fmtMoney(getOrderDebtAmount(o))}</span></div>
     <div class="gap-btns mt no-print"><input type="number" id="pay_${o.id}" placeholder="${getOrderDebtAmount(o)}" style="max-width:130px"><button class="btn btn-red btn-sm" onclick="settleDebt('${o.id}')">💵 Погасити</button></div>
   </div>`).join('');
@@ -1690,7 +1690,7 @@ function renderCash(){
     html+=`<div class="card"><div class="flex-between">
       <span style="font-size:0.8rem;color:var(--text-dim)">${fmtDate(c.date)}</span>
       <span style="font-family:'Oswald';font-size:1.1rem;color:${isIncome?'var(--green)':'var(--accent)'}">${isIncome?'+':'−'}${fmtMoney(c.amount)}</span>
-    </div><div style="font-size:0.82rem;margin-top:4px">${c.desc||'—'}</div>
+    </div><div style="font-size:0.82rem;margin-top:4px">${escH(c.desc||'—')}</div>
     <div class="cash-entry-meta">${(c.method||'cash')==='cashless'?'💳 Безготівка':'💵 Готівка'} ${orderTag}</div>
     <button class="btn btn-dark btn-sm mt" onclick="removeCashEntry('${c.id}')">🗑️</button>
     </div>`;
@@ -2618,7 +2618,7 @@ function saveEditedOrder(oid){
   if(matIssues.length){
     renderOrderMatPicker();
     renderOrderMats();
-    setOrderFeedback('error','На складі не вистачає: '+matIssues.map(x=>`${x.name} (−${x.missing})`).join(', '));
+    setOrderFeedback('error','На складі не вистачає: '+matIssues.map(x=>`${escH(x.name)} (−${x.missing})`).join(', '));
     return;
   }
 
@@ -2691,7 +2691,7 @@ async function taiAiEvaluate(){
     const headers={'Content-Type':'application/json'};
     headers['x-app-key']=aiAppKey();
     const k=(typeof SUPA_CFG!=='undefined'&&SUPA_CFG.key)?SUPA_CFG.key():''; // публічний anon-ключ (безпечно)
-    if(k){ headers['Authorization']='Bearer '+k; headers['apikey']=k; }
+    if(k){ headers['apikey']=k; headers['Authorization']='Bearer '+((_session&&_session.access_token)||k); } // JWT користувача, якщо увійшов
     const res=await fetch(ep,{method:'POST',headers,body:JSON.stringify({text})});
     let data=null; try{ data=await res.json(); }catch(_){ }
     if(!res.ok){ const dt=data?((data.error||'')+(data.detail?(' — '+(''+data.detail).slice(0,400)):'')):('HTTP '+res.status); throw new Error(dt||('HTTP '+res.status)); }
@@ -2749,7 +2749,7 @@ function taiAiRenderResult(d,text,edit){
     <div class="tai-metric full mt" style="margin-top:10px">
       ${d.risk?`<div style="font-size:.84rem">⚠️ Ризик: ${d.risk}</div>`:''}
       ${d.repairs?`<div style="font-size:.84rem">🔧 Ремонти: ${d.repairs}</div>`:''}
-      ${d.comment?`<div style="font-size:.82rem;color:var(--text-dim);margin-top:4px">${d.comment}</div>`:''}
+      ${d.comment?`<div style="font-size:.82rem;color:var(--text-dim);margin-top:4px">${escH(d.comment)}</div>`:''}
     </div>
     <div class="gap-btns mt" style="margin-top:12px">
       <button class="btn btn-green" onclick="taiAiAddToStock()">＋ Додати в склад</button>
@@ -3063,7 +3063,7 @@ function renderAiToolsAnalytics(){
     </div>
     <div class="ai-tools-card" style="cursor:default;margin-top:12px">
       <div style="font-family:'Oswald';color:var(--red-light);margin-bottom:6px">🏆 Найприбутковіші бренди</div>
-      ${a.topBrands.length?a.topBrands.map(x=>`<div style="display:flex;justify-content:space-between;font-size:.85rem;padding:3px 0"><span>${x.brand} <span style="color:var(--text-dim)">×${x.count}</span></span><b style="color:var(--green)">${money(x.profit)}</b></div>`).join(''):'<div style="color:var(--text-dim);font-size:.85rem">Поки немає продажів.</div>'}
+      ${a.topBrands.length?a.topBrands.map(x=>`<div style="display:flex;justify-content:space-between;font-size:.85rem;padding:3px 0"><span>${escH(x.brand)} <span style="color:var(--text-dim)">×${x.count}</span></span><b style="color:var(--green)">${money(x.profit)}</b></div>`).join(''):'<div style="color:var(--text-dim);font-size:.85rem">Поки немає продажів.</div>'}
     </div>
     <div class="ai-tools-card" style="cursor:default;margin-top:12px">
       <div style="font-family:'Oswald';color:var(--red-light);margin-bottom:6px">🐌 Довго лежить (в наявності)</div>
@@ -3071,7 +3071,7 @@ function renderAiToolsAnalytics(){
     </div>
     <div class="ai-tools-card" style="cursor:default;margin-top:12px">
       <div style="font-family:'Oswald';color:var(--red-light);margin-bottom:6px">🛒 Варто закупити (добре продавалось, нема в наявності)</div>
-      ${a.restock.length?a.restock.map(x=>`<div style="font-size:.85rem;padding:3px 0">${x.brand} <span style="color:var(--text-dim)">— приносив ${money(x.profit)} з ${x.count} шт</span></div>`).join(''):'<div style="color:var(--text-dim);font-size:.85rem">Достатньо асортименту або мало даних.</div>'}
+      ${a.restock.length?a.restock.map(x=>`<div style="font-size:.85rem;padding:3px 0">${escH(x.brand)} <span style="color:var(--text-dim)">— приносив ${money(x.profit)} з ${x.count} шт</span></div>`).join(''):'<div style="color:var(--text-dim);font-size:.85rem">Достатньо асортименту або мало даних.</div>'}
     </div>`;
   b.innerHTML=`<div class="ai-tools-wrap">
     <div class="ai-tools-hero" style="background:linear-gradient(135deg,rgba(58,123,255,.18),rgba(20,20,24,.6))">
@@ -3244,7 +3244,7 @@ async function aiToolsScanRun(){
   try{
     const headers={'Content-Type':'application/json'};
     headers['x-app-key']=aiAppKey();
-    const k=(typeof SUPA_CFG!=='undefined'&&SUPA_CFG.key)?SUPA_CFG.key():''; if(k){ headers['Authorization']='Bearer '+k; headers['apikey']=k; }
+    const k=(typeof SUPA_CFG!=='undefined'&&SUPA_CFG.key)?SUPA_CFG.key():''; if(k){ headers['apikey']=k; headers['Authorization']='Bearer '+((_session&&_session.access_token)||k); }
     const res=await fetch(aiToolsScanEndpoint(),{method:'POST',headers,body:JSON.stringify({images:imgs})});
     let data=null; try{ data=await res.json(); }catch(_){ }
     if(!res.ok){ const dt=data?((data.error||'')+(data.detail?(' — '+(''+data.detail).slice(0,300)):'')):('HTTP '+res.status); throw new Error(dt||('HTTP '+res.status)); }
@@ -3263,7 +3263,7 @@ function aiToolsScanRender(d){
       ${row('Марка',d.brand)}${row('Розмір',d.size)}${row('DOT',d.dot)}${row('Тип',d.type)}
       ${row('Протектор',d.tread_mm?(d.tread_mm+' мм'):'')}${row('Ремонти',d.repairs)}${row('Пошкодження',d.damage)}${row('Стан',d.condition)}
     </div>
-    ${d.comment?`<div style="font-size:.82rem;color:var(--text-dim);margin-top:8px">${d.comment}</div>`:''}
+    ${d.comment?`<div style="font-size:.82rem;color:var(--text-dim);margin-top:8px">${escH(d.comment)}</div>`:''}
     <div class="gap-btns mt" style="margin-top:12px">
       <button class="btn btn-green" onclick="aiToolsScanAddStock()">＋ Додати в склад</button>
       <button class="btn btn-dark" onclick="renderAiToolsScan()">Очистити</button>
@@ -4035,7 +4035,7 @@ let _supaClient=null;let _session=null;
 function getSupa(){ if(_supaClient)return _supaClient; const u=SUPA_CFG.url(),k=SUPA_CFG.key(); if(!u||!k||!window.supabase)return null; try{_supaClient=window.supabase.createClient(u,k);}catch(e){_supaClient=null;} return _supaClient; }
 const SYNC_Q_KEY='gt_tires_v4_syncQueue';
 function _q(){ try{return JSON.parse(localStorage.getItem(SYNC_Q_KEY))||[];}catch(e){return[];} }
-function _setQ(a){ try{localStorage.setItem(SYNC_Q_KEY,JSON.stringify(a.slice(-5000)));}catch(e){} }
+function _setQ(a){ try{localStorage.setItem(SYNC_Q_KEY,JSON.stringify(a.slice(-5000)));}catch(e){ console.warn('[sync]',e); } }
 function enqueue(table,rows){ const q=_q(); (Array.isArray(rows)?rows:[rows]).forEach(r=>q.push({table,row:r})); _setQ(q); updateSyncStatus(); }
 function _rSize(n){ const m=(n||'').match(/R\s?(\d{1,2}(?:[.,]\d)?)/i); return m?('R'+m[1].replace(',','.')):''; }
 function mapClient(c){ return {id:c.id,name:c.name||'',phone:c.phone||'',car:c.car||'',plate:c.plate||'',driver:c.driver||'',note:c.note||'',tire_size:c.tireSize||c.tire_size||'',created_at:c.date||c.created_at||new Date().toISOString(),updated_at:new Date().toISOString()}; }
@@ -4106,12 +4106,12 @@ async function saveOrderToSupabase(o){ const r=await _upsert('v4_orders',mapOrde
 async function saveServiceToSupabase(s){ return _upsert('v4_services',s); }
 async function saveProductToSupabase(p){ return _upsert('v4_products',p); }
 async function savePaymentToSupabase(p){ return _upsert('v4_payments',p); }
-async function flushQueue(){ const s=getSupa(); if(!s||!navigator.onLine||!_session){updateSyncStatus();return;} const q=_q(); if(!q.length){updateSyncStatus();return;} const byT={}; q.forEach(it=>{(byT[it.table]=byT[it.table]||[]).push(it.row);}); try{ for(const t in byT){ const {error}=await s.from(t).upsert(byT[t],{onConflict:'id'}); if(error)return; } _setQ([]); updateSyncStatus(); }catch(e){} }
+async function flushQueue(){ const s=getSupa(); if(!s||!navigator.onLine||!_session){updateSyncStatus();return;} const q=_q(); if(!q.length){updateSyncStatus();return;} const byT={}; q.forEach(it=>{(byT[it.table]=byT[it.table]||[]).push(it.row);}); try{ for(const t in byT){ const {error}=await s.from(t).upsert(byT[t],{onConflict:'id'}); if(error)return; } _setQ([]); updateSyncStatus(); }catch(e){ console.warn('[sync]',e); } }
 async function syncToSupabase(){ const s=getSupa(); if(!s){alert('Спочатку вкажіть URL і ключ Supabase');return;} if(!_session){alert('Спочатку увійдіть у систему');return;} if(!navigator.onLine){alert('Немає інтернету');return;} const sb=document.getElementById('supaStatus'); if(sb)sb.textContent='Вивантаження…'; const steps=[['v4_clients',(clients||[]).map(mapClient)],['v4_services',mapServicesFromPrice()],['v4_products',mapProducts()],['v4_orders',(orders||[]).map(mapOrder)],['v4_order_items',[].concat(...(orders||[]).map(mapItems))],['v4_cash_operations',mapCash()]]; const log=[]; for(const [t,rows] of steps){ if(!rows.length){log.push(t+': 0');continue;} try{ const {error}=await s.from(t).upsert(rows,{onConflict:'id'}); log.push(t+': '+(error?('ПОМИЛКА '+error.message):rows.length)); }catch(e){ log.push(t+': ПОМИЛКА '+e.message); } } if(sb)sb.textContent='Готово'; updateSyncStatus(); alert('Вивантажено:\n'+log.join('\n')); }
 async function loadFromSupabase(){ const s=getSupa(); if(!s){alert('Спочатку вкажіть URL і ключ Supabase');return;} if(!_session){alert('Спочатку увійдіть у систему');return;} if(!confirm("Завантажити дані з Supabase і обʼєднати з локальними? Локальні записи НЕ видаляються."))return; const mergeById=(local,cloud)=>{const m={};(local||[]).forEach(x=>m[x.id]=x);cloud.forEach(x=>m[x.id]={...m[x.id],...x});return Object.values(m);}; try{ const cl=((await s.from('v4_clients').select('*')).data)||[]; const or=((await s.from('v4_orders').select('*')).data)||[]; const oi=((await s.from('v4_order_items').select('*')).data)||[]; const ca=((await s.from('v4_cash_operations').select('*')).data)||[]; const pr=((await s.from('v4_products').select('*')).data)||[]; clients=mergeById(clients,cl.map(c=>({id:c.id,name:c.name,phone:c.phone,car:c.car,plate:c.plate,driver:c.driver,note:c.note,tireSize:c.tire_size,date:c.created_at}))); save('clients',clients); const ibo={}; oi.forEach(i=>{(ibo[i.order_id]=ibo[i.order_id]||[]).push({id:i.id,name:i.name,price:+i.price,qty:+i.qty,unit:i.unit});}); const cloudOrders=or.map(o=>({id:o.id,date:o.created_at,clientName:o.client_name,phone:o.phone,car:o.car,plate:o.plate,driver:o.driver,total:+o.total,notes:o.comment,status:o.status,services:ibo[o.id]||[]})); orders=mergeById(orders,cloudOrders); save('orders',orders); cashbook=mergeById((typeof cashbook!=='undefined'?cashbook:[]), ca.map(c=>({id:c.id,date:c.created_at,type:c.type||'income',amount:+c.amount,method:c.method,desc:c.comment,orderId:c.order_id}))); save('cash',cashbook); const prT=pr.filter(p=>p.category==='Шини').map(p=>({id:p.id,brand:p.name,size:'',qty:+p.qty||0,price:+p.sell_price||0})); const prW=pr.filter(p=>p.category!=='Шини').map(p=>({id:p.id,name:p.name,qty:+p.qty||0,unit:'шт',sku:p.sku,min_qty:+p.min_qty||0,buy_price:+p.buy_price||0,price:+p.sell_price||0})); tires=mergeById((typeof tires!=='undefined'?tires:[]),prT); save('tires',tires); warehouse=mergeById((typeof warehouse!=='undefined'?warehouse:[]),prW); save('warehouse',warehouse); if(typeof renderOrders==='function')renderOrders(); if(typeof renderClients==='function')renderClients(); if(typeof renderCash==='function')renderCash(); if(typeof renderTires==='function')renderTires(); if(typeof renderWarehouse==='function')renderWarehouse(); if(typeof renderHome==='function')renderHome(); updateSyncStatus(); alert('Завантажено: клієнтів '+cl.length+', заказів '+or.length+', позицій '+oi.length+', каса '+ca.length+', товари '+pr.length); }catch(e){ alert('Помилка завантаження: '+e.message); } }
 let _sig={};
 function _collSig(n,a){ return n+':'+(a?a.length:0)+':'+(a?JSON.stringify(a).length:0); }
-/* Помилки синхронізації більше не глушимо: раніше catch(e){} ховав збій,
+/* Помилки синхронізації більше не глушимо: раніше catch(e){ console.warn('[sync]',e); } ховав збій,
    і каса могла не доїжджати місяцями при статусі «🟢 Online». */
 let _syncErr = null;      // текст останньої помилки
 let _syncOk  = null;      // час останньої вдалої синхронізації
@@ -4222,7 +4222,7 @@ async function restoreBackup(id){
                'Поточні дані буде ЗАМІНЕНО.\n' +
                'Перед цим автоматично завантажиться файл із поточним станом.')) return;
 
-  try{ exportData(); }catch(e){}
+  try{ exportData(); }catch(e){ console.warn('[sync]',e); }
 
   try{
     const { data, error } = await s.from('v4_backups').select('payload').eq('id', id).single();
@@ -4320,9 +4320,9 @@ async function doLogin(){
   }catch(e){ if(er)er.textContent='Помилка входу'; }
   if(btn){btn.disabled=false;btn.textContent='Увійти';}
 }
-async function doLogout(){ const s=getSupa(); if(s){ try{ await s.auth.signOut(); }catch(e){} } _session=null; document.body.classList.add('locked'); const p=document.getElementById('authPass'); if(p)p.value=''; const er=document.getElementById('authErr'); if(er)er.textContent=''; }
+async function doLogout(){ const s=getSupa(); if(s){ try{ await s.auth.signOut(); }catch(e){ console.warn('[sync]',e); } } _session=null; document.body.classList.add('locked'); const p=document.getElementById('authPass'); if(p)p.value=''; const er=document.getElementById('authErr'); if(er)er.textContent=''; }
 function showApp(){ document.body.classList.remove('locked'); updateSyncStatus(); flushQueue(); }
-function _hasPersistedSession(){ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('-auth-token')>-1 && (localStorage.getItem(k)||'').length>20) return true; } }catch(e){} return false; }
+function _hasPersistedSession(){ try{ for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf('-auth-token')>-1 && (localStorage.getItem(k)||'').length>20) return true; } }catch(e){ console.warn('[sync]',e); } return false; }
 function _previewBadge(txt){ if(document.getElementById('previewBadge'))return; const d=document.createElement('div'); d.id='previewBadge'; d.textContent=txt; d.style.cssText='position:fixed;left:50%;transform:translateX(-50%);bottom:10px;z-index:9998;background:rgba(211,47,47,.92);color:#fff;font-size:0.72rem;padding:6px 13px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.5);max-width:92vw;text-align:center'; document.body.appendChild(d); }
 async function initAuth(){
   // Спробувати відновити сесію з localStorage (auto-login)
@@ -4335,7 +4335,7 @@ async function initAuth(){
         showApp();
         return;
       }
-    }catch(e){}
+    }catch(e){ console.warn('[sync]',e); }
   }
   // Якщо сесії немає — показати форму входу
   document.body.classList.add('locked');
@@ -4408,7 +4408,7 @@ function renderHome(){
   if(on('recent')){
     const rec=[...(orders||[])].sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,5);
     html+=`<div class="card mt"><h3 style="margin-bottom:8px">🕓 Останні замовлення</h3>`;
-    html+= rec.length? rec.map(o=>`<div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="viewOrder('${o.id}')"><span style="font-size:0.84rem">#${o.orderNumber||o.id.slice(-5).toUpperCase()} · ${o.clientName||'—'}</span><b style="font-family:'Oswald'">${fmtMoney(o.total||0)}</b></div>`).join('') : '<div style="color:var(--text-dim);font-size:0.84rem">Поки порожньо</div>';
+    html+= rec.length? rec.map(o=>`<div class="flex-between" style="padding:7px 0;border-bottom:1px solid var(--border);cursor:pointer" onclick="viewOrder('${o.id}')"><span style="font-size:0.84rem">#${o.orderNumber||o.id.slice(-5).toUpperCase()} · ${escH(o.clientName||'—')}</span><b style="font-family:'Oswald'">${fmtMoney(o.total||0)}</b></div>`).join('') : '<div style="color:var(--text-dim);font-size:0.84rem">Поки порожньо</div>';
     html+=`</div>`;
   }
   if(!html) html='<div class="card" style="text-align:center;color:var(--text-dim);padding:24px">Немає блоків. Натисни «✏️ Налаштувати».</div>';

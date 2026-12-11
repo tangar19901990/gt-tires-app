@@ -17,14 +17,14 @@ t('меню сховане до піну',       d.getElementById('tsBody').hidd
 w.toggleTopSecret(true);
 t('панель відкрилась',          d.body.classList.contains('ts-open'));
 
-d.getElementById('tsPin').value='0000';
+t('PIN прибрано з коду',        !/2606|TS_PIN/.test(fs.readFileSync(P+'top-secret-panel.js','utf8')));
 d.getElementById('tsPinGo').click();
-t('невірний пін не пускає',     d.getElementById('tsBody').hidden===true);
-t('показано помилку',           d.getElementById('tsErr').textContent==='Невірний код');
+t('без входу в CRM не пускає',  d.getElementById('tsBody').hidden===true);
+t('показано помилку',           d.getElementById('tsErr').textContent==='Спершу увійдіть у CRM');
 
-d.getElementById('tsPin').value='2606';
+w.eval('var _session={user:{id:"u1"}}');
 d.getElementById('tsPinGo').click();
-t('вірний пін пускає',          d.getElementById('tsBody').hidden===false);
+t('після входу пускає',         d.getElementById('tsBody').hidden===false);
 t('замок сховано',              d.getElementById('tsGate').hidden===true);
 
 // Кількість не прибиваємо цвяхами — меню редагується у TS_MENU.
