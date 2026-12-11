@@ -27,6 +27,7 @@ const SUITES = [
   { file: 'order-date-test.js', name: 'Ручна дата заказ-наряду' },
   { file: 'bookings-xss-test.js', name: 'Заявки Mini App: XSS не проходить' },
   { file: 'miniapp-admin-test.js', name: 'Mini App: запис лише для адміна з токеном' },
+  { file: 'license-rls-test.js', name: 'Ліцензія за датою сервера, app_* за ролями' },
 ];
 
 let failed = 0;
