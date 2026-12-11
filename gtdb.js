@@ -6,7 +6,8 @@
 
    anon-ключ публічний за задумом — захист у правилах RLS на
    стороні бази, не в приховуванні ключа. Усе, що змінює
-   ліцензії, працює лише через функції з паролем адміністратора.
+   ліцензії, працює лише через функції, які пускають тільки
+   власника (вхід email + пароль через Supabase Auth).
    ============================================================ */
 
 (function () {
@@ -15,10 +16,14 @@
   var URL = 'https://lxeswqlkereptdtwytbp.supabase.co';
   var KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imx4ZXN3cWxrZXJlcHRkdHd5dGJwIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODA4MzEyNDgsImV4cCI6MjA5NjQwNzI0OH0.CIkN-KAhlM6TgFzdkaCyUbnvTq4OmiNH953IHJR4x5E';
 
+  /* Токен входу (Supabase Auth). Без нього запити йдуть з anon-ключем. */
+  var ACCESS = null;
+  function setToken(t) { ACCESS = t || null; }
+
   function headers(extra) {
     var h = {
       'apikey': KEY,
-      'Authorization': 'Bearer ' + KEY,
+      'Authorization': 'Bearer ' + (ACCESS || KEY),
       'Content-Type': 'application/json'
     };
     for (var k in (extra || {})) h[k] = extra[k];
@@ -41,7 +46,7 @@
     });
   }
 
-  /* Виклик функції адмінки (перший аргумент — пароль) */
+  /* Виклик функції бази. Функції адмінки пускають лише власника, що увійшов через signIn. */
   function rpc(fn, args) {
     return fetch(URL + '/rest/v1/rpc/' + fn, {
       method: 'POST',
@@ -64,6 +69,7 @@
     }).then(function (r) {
       return r.json().catch(function () { return {}; }).then(function (j) {
         if (!r.ok || !j.access_token) throw new Error('Невірний email або пароль');
+        ACCESS = j.access_token;
         return j.access_token;
       });
     });
@@ -86,7 +92,8 @@
     url: URL,
     insert: insert,
     rpc: rpc,
-    signIn: signIn
+    signIn: signIn,
+    setToken: setToken
   };
 
 })();
