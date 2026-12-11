@@ -28,7 +28,7 @@ function sandbox(opts) {
   const env = { localStorage, navigator: { onLine: true }, _session: { access_token: 'x' }, updateSyncStatus: () => {}, console: { warn: () => {} },
     getSupa: () => (opts && opts.supa) || null };
   const keys = Object.keys(env);
-  const api = new Function(...keys, code + '\nreturn { _q, _setQ, enqueue, flushQueue, err: () => (typeof _qErr !== 'undefined' ? _qErr : null) };')(...keys.map(k => env[k]));
+  const api = new Function(...keys, code + '\nreturn { _q, _setQ, enqueue, flushQueue, err: () => (typeof _qErr !== \'undefined\' ? _qErr : null) };')(...keys.map(k => env[k]));
   return api;
 }
 
