@@ -3,10 +3,17 @@
 const LS_KEY = 'gt_tires_v4_';
 // id потрапляють у onclick="f('${id}')": пропускаємо лише A-Z a-z 0-9 _ - (захист від XSS через імпорт чи зіпсовані дані)
 const GT_SAFE_ID = /^[A-Za-z0-9_-]+$/;
+// Детерміновано: той самий небезпечний id завжди дає той самий безпечний (посилання між записами не рвуться),
+// а хвіст із хешу оригіналу не дає двом різним id злитися в один.
+function gtSafeIdStr(v){
+  if(typeof v!=='string' || GT_SAFE_ID.test(v)) return v;
+  let h=5381; for(let i=0;i<v.length;i++) h=((h*33)^v.charCodeAt(i))>>>0;
+  return v.replace(/[^A-Za-z0-9_-]/g,'').slice(0,40)+'_x'+h.toString(36);
+}
+const GT_ID_FIELDS=['id','orderId','clientId','buyerClientId','offerId','order_id','client_id'];
 function gtFixId(x){
-  if(!x || typeof x!=='object' || !('id' in x) || typeof x.id==='number') return;
-  if(typeof x.id==='string' && GT_SAFE_ID.test(x.id)) return;
-  x.id = String(x.id==null?'':x.id).replace(/[^A-Za-z0-9_-]/g,'') || ('x'+Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+  if(!x || typeof x!=='object') return;
+  GT_ID_FIELDS.forEach(k=>{ if(typeof x[k]==='string') x[k]=gtSafeIdStr(x[k]); });
 }
 function gtSafeIds(arr){
   if(!Array.isArray(arr)) return arr;
@@ -2052,7 +2059,7 @@ function taiRunCalc(){
     const cp=document.getElementById('cNewPrice');
     if(cp && !cp.value){ cp.value=mk.recPrice||mk.avgPrice||''; }
     const nt=document.getElementById('cMarketNote');
-    if(nt) nt.innerHTML='🔎 Ринкова ціна нової: реком. '+fmtMoney(mk.recPrice||0)+' · середня '+fmtMoney(mk.avgPrice||0)+' (перевірено '+(mk.checkedAt||'—')+')';
+    if(nt) nt.innerHTML='🔎 Ринкова ціна нової: реком. '+fmtMoney(mk.recPrice||0)+' · середня '+fmtMoney(mk.avgPrice||0)+' (перевірено '+escH(mk.checkedAt||'—')+')';
   }
   const d=taiReadCalc();
   if(mk) d.marketAvg=mk.avgPrice||0;
@@ -2468,8 +2475,8 @@ function renderTaiMarket(){
     <h3 style="margin-bottom:8px">Збережені ринкові ціни (${marketPrices.length})</h3>
     ${saved.length?saved.map(r=>`
       <div class="tai-card"><div class="row"><div style="flex:1;min-width:0">
-        <div style="font-weight:700">${[r.brand,r.model,r.size].filter(Boolean).join(' ')||'—'}</div>
-        <div style="font-size:.8rem;color:var(--text-dim)">мін ${fmtMoney(r.minPrice||0)} · сер ${fmtMoney(r.avgPrice||0)} · реком <b>${fmtMoney(r.recPrice||0)}</b> · ${r.checkedAt||''}</div>
+        <div style="font-weight:700">${escH([r.brand,r.model,r.size].filter(Boolean).join(' ')||'—')}</div>
+        <div style="font-size:.8rem;color:var(--text-dim)">мін ${fmtMoney(r.minPrice||0)} · сер ${fmtMoney(r.avgPrice||0)} · реком <b>${fmtMoney(r.recPrice||0)}</b> · ${escH(r.checkedAt||'')}</div>
         ${r.sources?`<div style="font-size:.74rem;color:var(--text-dim)">${escH(r.sources)}</div>`:''}
       </div></div>
       <div class="gap-btns mt" style="margin-top:8px">
@@ -2544,7 +2551,7 @@ function taiPullMarketToCalc(){
   const note=document.getElementById('cMarketNote');
   if(!mk){ if(note) note.innerHTML='Немає збереженої ринкової ціни для цієї шини. Відкрий «🔎 Перевірити ринок».'; return; }
   const cp=document.getElementById('cNewPrice'); if(cp) cp.value=mk.recPrice||mk.avgPrice||'';
-  if(note) note.innerHTML='🔎 Ринкова ціна нової: реком. '+fmtMoney(mk.recPrice||0)+' · середня '+fmtMoney(mk.avgPrice||0)+' (перевірено '+(mk.checkedAt||'—')+')';
+  if(note) note.innerHTML='🔎 Ринкова ціна нової: реком. '+fmtMoney(mk.recPrice||0)+' · середня '+fmtMoney(mk.avgPrice||0)+' (перевірено '+escH(mk.checkedAt||'—')+')';
 }
 
 // ==================== РЕДАГУВАННЯ ЗАКАЗУ + НОВА ПОСЛУГА В ЗАКАЗІ ====================

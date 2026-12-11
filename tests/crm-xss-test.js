@@ -41,6 +41,8 @@ async function main(){
   put('tireMarketPrices', [{ id: BAD_ID, brand: X(16), model: 'M', size: '205/55 R16', price: 1000, sellerName: X(17), city: X(18),
     availability: X(19), year: X(20), sellerPhone: '1\'");window.__xss=21;//', productUrl: 'javascript:window.__xss=22', lastChecked: X(23),
     tireKey: '' }]);
+  put('marketPrices', [{ id: BAD_ID, brand: X(25), model: 'M', size: 'S', minPrice: 1, avgPrice: 1, recPrice: 1, checkedAt: X(26), sources: 'src' }]);
+  put('cash', [{ id: 'c1', orderId: BAD_ID, amount: 100, type: 'income', date: new Date().toISOString() }]);
   put('usedTires', [{ id: BAD_ID, brand: X(13), model: X(14), size: X(15), dealType: 'куплено', status: 'в наявності' }]);
 
   w.fetch = async () => ({ ok:false, json: async () => ({}) });
@@ -66,17 +68,23 @@ async function main(){
 
   try { w.eval("tireMarketPrices.forEach(function(r){ r.tireKey = getMarketPriceForTire(r.brand, r.model, r.size).tireKey; }); save('tireMarketPrices', tireMarketPrices)"); } catch (e) { fail('ключ шини: ' + e.message); }
 
+  t('посилання каси на замовлення збігається з очищеним id', w.eval('cashbook[0].orderId === orders[0].id'));
+  t('очищений id той самий після повторного завантаження', w.eval("typeof gtSafeIdStr === 'function' && gtSafeIdStr(" + JSON.stringify(BAD_ID) + ") === orders[0].id"));
+  t('різні небезпечні id не зливаються в один', w.eval("typeof gtSafeIdStr === 'function' && gtSafeIdStr('a<b') !== gtSafeIdStr('ab') && gtSafeIdStr('a<b') !== gtSafeIdStr('a>b')"));
+
   console.log('\n2. Списки не вбудовують розмітку з даних');
   const lists = [
     ['renderTireMarketPanel', 'tireMarketBody'], // першим: інші списки перебудовують базу цін
     ['renderOrders', 'ordersList'], ['renderClients', 'clientsList'], ['renderTires', 'tiresList'],
     ['renderWarehouse', 'warehouseList'], ['renderDebtors', 'debtorsList'], ['renderTaiStock', 'taiStockList'],
+    ['renderTaiMarket', 'taiBody'],
   ];
-  let marketHtml = '';
+  let marketHtml = '', taiMarketHtml = '';
   for (const [fn, id] of lists) {
     if (typeof w[fn] !== 'function') { fail(fn + ' не знайдено'); continue; }
     const el = draw(fn, id);
     if (fn === 'renderTireMarketPanel') marketHtml = el.innerHTML;
+    if (fn === 'renderTaiMarket') taiMarketHtml = el.innerHTML;
   }
   const opts = w.taiClientOptions ? w.taiClientOptions('') : '';
   host.insertAdjacentHTML('beforeend', '<select id="xssSel">' + opts + '</select>');
@@ -95,12 +103,22 @@ async function main(){
   let opened = 0; w.open = () => { opened++; };
   w.gtMarketOpenUrl('javascript:window.__xss=24');
   t('посилання javascript: не відкривається', opened === 0 && typeof w.__xss === 'undefined');
+  t('збережені ринкові ціни намальовано', taiMarketHtml.includes('taiDelMarket('));
   t('ринок цін намальовано з кнопками продавця', /onclick="gtMarketCall\(/.test(marketHtml));
   t('телефон продавця не виходить за межі рядка', !/__xss=21/.test(marketHtml.replace(/&quot;/g, '"').replace(/gtMarketCall\('[^']*'\)/g, '')));
 
   console.log('\n4. Імпорт файлу очищає id');
-  const m = fs.readFileSync(path.join(DIR, 'app.js'), 'utf-8').match(/function importData\(e\)\{[\s\S]*?\n\}/);
-  t('importData проганяє дані через gtSafeIds', !!m && /gtSafeIds\(data\[k\]\)/.test(m[0]));
+  // справжній виклик importData з підставним FileReader
+  w.FileReader = function(){ this.readAsText = () => this.onload({ target: { result: JSON.stringify({
+    orders: [{ id: BAD_ID, total: 1, services: [] }], clients: [{ id: "q'x", name: 'n' }],
+    cashbook: [{ id: 'k1', orderId: BAD_ID, amount: 1 }] }) } }); };
+  try { w.importData({ target: { files: [{}] } }); } catch (e) { fail('importData впав: ' + e.message); }
+  const imp = JSON.parse(w.localStorage.getItem(P + 'orders') || '[]');
+  const impC = JSON.parse(w.localStorage.getItem(P + 'clients') || '[]');
+  const impK = JSON.parse(w.localStorage.getItem(P + 'cash') || '[]');
+  t('імпортований id замовлення безпечний', imp[0] && /^[A-Za-z0-9_-]+$/.test(imp[0].id));
+  t('імпортований id клієнта безпечний', impC[0] && /^[A-Za-z0-9_-]+$/.test(impC[0].id));
+  t('імпортована каса посилається на очищений id', impK[0] && imp[0] && impK[0].orderId === imp[0].id);
 
   console.log('\n' + '='.repeat(40));
   console.log(failed ? '❌ Знайдено проблем: ' + failed : 'ОК');
