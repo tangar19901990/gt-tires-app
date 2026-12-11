@@ -2689,7 +2689,6 @@ async function taiAiEvaluate(){
   if(st) st.textContent='⏳ AI оцінює…';
   try{
     const headers={'Content-Type':'application/json'};
-    headers['x-app-key']=aiAppKey();
     const k=(typeof SUPA_CFG!=='undefined'&&SUPA_CFG.key)?SUPA_CFG.key():''; // публічний anon-ключ (безпечно)
     if(k){ headers['apikey']=k; headers['Authorization']='Bearer '+((_session&&_session.access_token)||k); } // JWT користувача, якщо увійшов
     const res=await fetch(ep,{method:'POST',headers,body:JSON.stringify({text})});
@@ -3240,10 +3239,10 @@ async function aiToolsScanRun(){
   const imgs=Object.values(window._aiScanImgs||{}).filter(Boolean);
   if(!imgs.length){ alert('Додай хоча б одне фото шини'); return; }
   const st=document.getElementById('aiScanStatus');
+  if(!_session){ if(st) st.textContent='🔒 Увійдіть у CRM, щоб AI-сканер працював.'; return; }
   if(st) st.textContent='⏳ AI аналізує фото…';
   try{
     const headers={'Content-Type':'application/json'};
-    headers['x-app-key']=aiAppKey();
     const k=(typeof SUPA_CFG!=='undefined'&&SUPA_CFG.key)?SUPA_CFG.key():''; if(k){ headers['apikey']=k; headers['Authorization']='Bearer '+((_session&&_session.access_token)||k); }
     const res=await fetch(aiToolsScanEndpoint(),{method:'POST',headers,body:JSON.stringify({images:imgs})});
     let data=null; try{ data=await res.json(); }catch(_){ }
@@ -3256,9 +3255,9 @@ async function aiToolsScanRun(){
 function aiToolsScanRender(d){
   const el=document.getElementById('aiScanResult'); if(!el) return;
   const dec=(d.decision||''); const dcls=/не\s*реком|не\s*купув/i.test(dec)?'red':(/торг/i.test(dec)?'yellow':(/купув/i.test(dec)?'green':'yellow'));
-  const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;font-size:.85rem;padding:2px 0"><span style="color:var(--text-dim)">${k}</span><b style="text-align:right">${v}</b></div>`:'';
+  const row=(k,v)=>v?`<div style="display:flex;justify-content:space-between;font-size:.85rem;padding:2px 0"><span style="color:var(--text-dim)">${k}</span><b style="text-align:right">${escH(v)}</b></div>`:'';
   el.innerHTML=`<div class="ai-tools-card" style="cursor:default;margin-top:12px">
-    <div class="tai-decision tai-dec-${dcls}">${dec||'Оцінка'} ${d.score?('· '+d.score+'/10'):''}</div>
+    <div class="tai-decision tai-dec-${dcls}">${escH(dec||'Оцінка')} ${d.score?('· '+escH(d.score)+'/10'):''}</div>
     <div style="margin-top:10px">
       ${row('Марка',d.brand)}${row('Розмір',d.size)}${row('DOT',d.dot)}${row('Тип',d.type)}
       ${row('Протектор',d.tread_mm?(d.tread_mm+' мм'):'')}${row('Ремонти',d.repairs)}${row('Пошкодження',d.damage)}${row('Стан',d.condition)}
@@ -3283,7 +3282,8 @@ function aiToolsScanAddStock(){
   });
 }
 
-function aiAppKey(){ return loadVal('appKey') || 'gt_4845ad8fee157d3c0257d16a3049fb26'; }
+// Спільний ключ x-app-key прибрано (11.12.2026): він був публічним. Edge-функції перевіряють вхід (JWT).
+function aiAppKey(){ return ''; }
 
 // ==================== 🤖 OpenRouter — пряма AI-оцінка в CRM ====================
 // Налаштування API (ключ НЕ жорстко в коді — лише з localStorage браузера).
